@@ -26,9 +26,19 @@ const { getFooterHtml } = require('../footer-content');
 // the right tab. `role` withholds a whole module from those who cannot use it.
 const MODULES = [
   { id: 'home', label: 'Home', href: '/', match: [],
-    groups: [{ label: null, items: [{ href: '/', label: 'Dashboard' }] }] },
+    groups: [{ label: null, items: [{ href: '/', label: 'Home' }] }] },
 
-  { id: 'docket', label: 'Docket', href: '/legislation',
+  // "Today's Docket" is the agenda of the meeting happening now, so it belongs
+  // to the meeting rather than to the file cabinet.
+  { id: 'meetings', label: 'Meetings', href: '/meetings',
+    match: ['/meetings', '/docket', '/calendar', '/live', '/display'],
+    groups: [{ label: 'Meetings', items: [
+      { href: '/meetings', label: 'All Meetings' },
+      { href: '/docket', label: "Today's Docket" },
+      { href: '/calendar', label: 'Calendar' },
+    ] }] },
+
+  { id: 'docket', label: 'Legislation', href: '/legislation',
     match: ['/legislation', '/code', '/accountability', '/watching'],
     groups: [{ label: 'Legislation', items: [
       { href: '/legislation', label: 'Legislative Files' },
@@ -36,41 +46,35 @@ const MODULES = [
       { href: '/accountability', label: 'Accountability' },
     ] }] },
 
-  // "Today's Docket" is the agenda of the meeting happening now, so it belongs
-  // to the meeting rather than to the file cabinet.
-  { id: 'meetings', label: 'Meetings', href: '/meetings',
-    match: ['/meetings', '/docket', '/calendar', '/live', '/display'],
-    groups: [{ label: 'Meetings', items: [
-      { href: '/meetings', label: 'Meetings' },
-      { href: '/docket', label: "Today's Docket" },
-      { href: '/calendar', label: 'Meeting Calendar' },
+  // Named for what is in it. "Records" held exactly one thing, the policies.
+  { id: 'records', label: 'Policies', href: '/policies',
+    match: ['/policies'],
+    groups: [{ label: 'Policies', items: [
+      { href: '/policies', label: 'Corporate Board Policies' },
     ] }] },
 
-  { id: 'money', label: 'Money', href: '/budget',
+  { id: 'governance', label: 'Board & Organization', href: '/people',
+    match: ['/people', '/bodies', '/org', '/govern'],
+    groups: [{ label: 'Board & Organization', items: [
+      { href: '/people', label: ORG.membersLabel },
+      { href: '/bodies', label: 'Bodies & Committees' },
+      { href: '/org', label: 'Organization Chart' },
+    ] }] },
+
+  { id: 'money', label: 'Finance', href: '/budget',
     match: ['/budget', '/procurement', '/vendors'],
-    groups: [{ label: 'Money', items: [
+    groups: [{ label: 'Finance', items: [
       { href: '/budget', label: 'Budget' },
       { href: '/procurement', label: 'Procurement' },
     ] }] },
 
-  { id: 'governance', label: 'Governance', href: '/people',
-    match: ['/people', '/bodies', '/org', '/govern'],
-    groups: [{ label: 'People & Bodies', items: [
-      { href: '/people', label: ORG.membersLabel },
-      { href: '/bodies', label: 'Bodies & Committees' },
-      { href: '/org', label: 'Organization' },
-    ] }] },
-
-  { id: 'records', label: 'Records', href: '/policies',
-    match: ['/policies'],
-    groups: [{ label: 'Records', items: [
-      { href: '/policies', label: 'Policy Manual' },
-    ] }] },
-
   // The workspace group inside is assembled per role by navFor().
-  { id: 'admin', label: 'Administration', href: '/admin/queue', role: 'member',
+  { id: 'admin', label: 'Workspace', href: '/admin/queue', role: 'member',
     match: ['/admin', '/approvals', '/member'], groups: [] },
 ];
+
+// The parent company, set above the body's name in the masthead lockup.
+const PARENT_NAME = 'Blevins Holdings';
 
 // Flat list kept for any consumer that iterates the whole nav.
 const NAV = MODULES.flatMap((m) => m.groups.flatMap((g) => g.items));
@@ -183,8 +187,9 @@ function brandMark({ variant = 'light', cls = 'brand-logo', size } = {}) {
   return `<span class="brand-seal-mark">${seal.sealSvg({ size: size || 46, ground: variant === 'light' ? 'dark' : 'light' })}</span>`;
 }
 
-// The sidebar masthead. A horizontal lockup already contains the organization
-// name, so it stands alone; otherwise the seal is set beside the name in type.
+// The masthead lockup: the seal, a hairline, then the parent company over the
+// body's name, set in type. A supplied horizontal lockup already carries the
+// name, so it stands alone.
 function brandBlock() {
   const lockup = String(ORG.logoLockupUrl || '');
   if (isBrandSrc(lockup)) {
@@ -192,11 +197,12 @@ function brandBlock() {
       + `<img class="brand-lockup" src="${escapeText(lockup)}" alt="${escapeText(ORG.name)}">`
       + '</a>';
   }
-  return `<a class="brand" href="/">
-        ${brandMark()}
+  return `<a class="brand" href="/" aria-label="${escapeText(PARENT_NAME + ' ' + ORG.name)} home">
+        ${brandMark({ size: 52 })}
+        <span class="brand-rule" aria-hidden="true"></span>
         <span class="brand-text">
+          <small>${escapeText(PARENT_NAME)}</small>
           <strong>${escapeText(ORG.name)}</strong>
-          <small>${escapeText(ORG.tagline)}</small>
         </span>
       </a>`;
 }
@@ -265,15 +271,20 @@ function moduleTabs(user, active) {
     .join('');
 }
 
-function sideNav(user, active) {
-  return navFor(user, moduleFor(active).id).map((g) => {
-    const links = g.items.map((n) => {
-      const badge = n.badge ? `<span class="nav-badge">${escapeText(n.badge)}</span>` : '';
-      return `<a class="${n.href === active ? 'active' : ''}" href="${escapeText(n.href)}">${escapeText(n.label)}${badge}</a>`;
-    }).join('');
-    const label = g.label ? `<div class="nav-group-label">${escapeText(g.label)}</div>` : '';
-    return `<div class="nav-group">${label}${links}</div>`;
+// The section links of the module you are in, as one slim row under the
+// masthead. A module with a single destination draws no row at all: a strip
+// with one link in it is a heading pretending to be navigation.
+function subNav(user, active) {
+  const groups = navFor(user, moduleFor(active).id);
+  const items = groups.flatMap((g) => g.items);
+  if (items.length < 2) return '';
+  const links = items.map((n) => {
+    const on = n.href === active;
+    const badge = n.badge ? `<span class="nav-badge">${escapeText(n.badge)}</span>` : '';
+    return `<a class="${on ? 'active' : ''}" href="${escapeText(n.href)}"${on ? ' aria-current="page"' : ''}>`
+      + `${escapeText(n.label)}${badge}</a>`;
   }).join('');
+  return `<nav class="subnav" aria-label="${escapeText(moduleFor(active).label)}"><div class="subnav-inner">${links}</div></nav>`;
 }
 
 // The official-system banner.
@@ -374,16 +385,16 @@ function pageHead({ title, subtitle, crumbs, actions }) {
 function layout({ title, active, body, subtitle, head, crumbs, actions, h1, heading = true }) {
   const user = _user;
   const authArea = user
-    ? `<span class="util-user">${escapeText(user.name)} · <span class="util-role">${escapeText(user.role)}</span></span>
+    ? `<span class="util-user">${escapeText(user.name)} <span class="util-role">${escapeText(user.role)}</span></span>
        <form method="post" action="/logout" class="util-logout"><button type="submit">Sign out</button></form>`
-    : '<a href="/login">Staff &amp; Member Sign-In</a>';
+    : '<a class="util-signin" href="/login">Sign in</a>';
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escapeText(title ? title + ' · ' : '')}${escapeText(ORG.tagline)}</title>
+  <title>${escapeText(title ? title + ' · ' : '')}${escapeText(ORG.name)}</title>
   <link rel="stylesheet" href="/styles.css">
   ${faviconLink()}
   <link rel="alternate" type="application/rss+xml" title="Recently Introduced Legislation" href="/legislation.rss">
@@ -392,54 +403,64 @@ function layout({ title, active, body, subtitle, head, crumbs, actions, h1, head
   ${head || ''}
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   ${officialBanner()}
   <input type="checkbox" id="nav-toggle-cb" class="nav-toggle-cb" hidden>
   <div class="app">
-    <aside class="sidebar" aria-label="Primary navigation">
-      ${brandBlock()}
-      <nav class="sidenav">${sideNav(user, active)}</nav>
-    </aside>
-    <div class="content">
-      <div class="topbar">
-        <label for="nav-toggle-cb" class="nav-toggle" aria-label="Toggle navigation">☰</label>
+    <header class="masthead">
+      <div class="mh-row">
+        ${brandBlock()}
         <form class="banner-search" action="/legislation" method="get" role="search">
-          <input type="search" name="q" placeholder="Search legislation, file #, or sponsor" aria-label="Search legislation">
+          <input type="search" name="q" placeholder="Search files, titles, sponsors" aria-label="Search legislation">
           <button type="submit">Search</button>
         </form>
-        <span class="util-right">
-          <a href="/api/v1">Developers / API</a>
-          <a href="/legislation.rss">RSS</a>
-          ${authArea}
-        </span>
+        <span class="util-right">${authArea}</span>
+        <label for="nav-toggle-cb" class="nav-toggle" aria-label="Menu">Menu</label>
       </div>
-      <nav class="mod-bar" aria-label="Modules">${moduleTabs(user, active)}</nav>
+      <nav class="mod-bar" aria-label="Modules"><div class="mod-inner">${moduleTabs(user, active)}</div></nav>
+    </header>
+    ${subNav(user, active)}
+    <div class="content">
       ${announcementBanner()}
-      <main class="main-area">
+      <main id="main-content" class="main-area" tabindex="-1">
         ${heading ? pageHead({ title: h1 || title, subtitle, crumbs, actions }) : ''}
         ${body}
       </main>
-      <footer class="site-footer">
-        <div class="footer-inner">
-          <div>
-            <strong>${escapeText(ORG.name)} — ${escapeText(ORG.tagline)}</strong>
-            ${getFooterHtml() || '<p>Public records of ordinances, resolutions, meetings, and votes.</p>'}
-          </div>
-          <div class="footer-links">
-            <a href="/legislation">Legislation</a>
-            <a href="/calendar">Calendar</a>
-            <a href="/policies">Policies</a>
-            <a href="/org">Organization</a>
-            <a href="/api/v1">Web API</a>
-            <a href="/terms">Terms</a>
-            <a href="/privacy">Privacy</a>
-          </div>
-        </div>
-        <div class="footer-legal">
-          © ${new Date().getFullYear()} ${escapeText(ORG.name)}. All rights reserved.
-          · <a href="/terms">Terms &amp; Conditions</a> · <a href="/privacy">Privacy Notice</a>
-        </div>
-      </footer>
     </div>
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <span class="footer-eyebrow">${escapeText(PARENT_NAME)}</span>
+          <strong>${escapeText(ORG.name)}</strong>
+          ${getFooterHtml() || '<p>Public records of ordinances, resolutions, meetings, and votes.</p>'}
+        </div>
+        <div class="footer-cols">
+          <div class="footer-col">
+            <span class="footer-h">The record</span>
+            <a href="/meetings">Meetings</a>
+            <a href="/calendar">Calendar</a>
+            <a href="/legislation">Legislation</a>
+            <a href="/policies">Policies</a>
+          </div>
+          <div class="footer-col">
+            <span class="footer-h">The Board</span>
+            <a href="/people">${escapeText(ORG.membersLabel)}</a>
+            <a href="/bodies">Committees</a>
+            <a href="/org">Organization Chart</a>
+          </div>
+          <div class="footer-col">
+            <span class="footer-h">Data</span>
+            <a href="/api/v1">Web API</a>
+            <a href="/legislation.rss">RSS feed</a>
+            <a href="/calendar.ics">iCal feed</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-legal">
+        <span>&copy; ${new Date().getFullYear()} ${escapeText(PARENT_NAME)} LLC &middot; ${escapeText(ORG.clerkOffice)}</span>
+        <span><a href="/terms">Terms &amp; Conditions</a> &middot; <a href="/privacy">Privacy Notice</a></span>
+      </div>
+    </footer>
   </div>
 </body>
 </html>`;

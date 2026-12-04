@@ -46,7 +46,7 @@ function deskStrip() {
   } catch (_) { /* */ }
   bits.push(`<a href="/watching">Watching (${(desk.watches || []).length})</a>`);
   bits.push(`<a href="${companion.draftingUrl()}">Drafting suite</a>`);
-  return `<p class="desk-strip">${bits.join(' · ')}</p>`;
+  return `<p class="desk-strip"><span class="desk-label">Your desk</span> ${bits.join(' <span class="desk-sep" aria-hidden="true">·</span> ')}</p>`;
 }
 
 function withInstitutionalCss(markup) {
@@ -62,14 +62,10 @@ function withInstitutionalCss(markup) {
   if (!html.includes('/assets/institutional.css')) {
     html = html.replace(legacyCss, legacyCss + extra);
   }
-  html = html.replace(
-    /(<a class="mod-tab(?: active)?" href="\/legislation"[^>]*>)Docket(<\/a>)/g,
-    '$1Legislation$2',
-  );
   if (!html.includes('class="desk-strip"')) {
     html = html.replace(
-      '<nav class="mod-bar" aria-label="Modules">',
-      deskStrip() + '\n      <nav class="mod-bar" aria-label="Modules">',
+      '<main id="main-content"',
+      deskStrip() + '\n      <main id="main-content"',
     );
   }
   if (!html.includes('/assets/live-floor.js')) {
