@@ -33,8 +33,8 @@ function dashboard(user = null) {
   function dateBlock(iso) {
     const d = new Date(String(iso).slice(0, 10) + 'T00:00:00');
     if (isNaN(d.getTime())) return '';
-    return `<div class="hero-date" aria-hidden="true"><span class="hd-m">${MON[d.getMonth()]}</span>`
-      + `<span class="hd-d">${d.getDate()}</span><span class="hd-w">${DAY[d.getDay()].slice(0, 3)}</span></div>`;
+    return `<div class="notice-date" aria-hidden="true"><span class="nd-m">${MON[d.getMonth()]}</span>`
+      + `<span class="nd-d">${d.getDate()}</span></div>`;
   }
 
   const sessionBanner = inSession.length
@@ -45,44 +45,39 @@ function dashboard(user = null) {
       </div>`)
     : '';
 
+  // The next meeting, set as a printed notice: date, body, place, and the
+  // documents for it as plain links.
   const hero = nextMeeting
-    ? raw(`<section class="home-hero" aria-labelledby="next-meeting-h">
-        <div>
-          <p class="hero-eyebrow">Next meeting</p>
-          <div class="hero-main">
-            ${dateBlock(nextMeeting.meeting_date)}
-            <div>
-              <h2 class="hero-title" id="next-meeting-h"><a href="/meetings/${nextMeeting.id}">${escapeText(nextMeeting.body_name)}</a></h2>
-              <p class="hero-meta">${escapeText(formatDate(nextMeeting.meeting_date))}${nextMeeting.meeting_time ? ' · ' + escapeText(nextMeeting.meeting_time) : ''}${nextMeeting.location ? ' · ' + escapeText(nextMeeting.location) : ''}</p>
-            </div>
+    ? raw(`<section class="meeting-notice" aria-labelledby="next-meeting-h">
+        <p class="notice-kicker">Notice of next meeting</p>
+        <div class="notice-row">
+          ${dateBlock(nextMeeting.meeting_date)}
+          <div class="notice-text">
+            <h2 class="notice-title" id="next-meeting-h"><a href="/meetings/${nextMeeting.id}">${escapeText(nextMeeting.body_name)}</a></h2>
+            <p class="notice-meta">${escapeText(DAY[new Date(String(nextMeeting.meeting_date).slice(0, 10) + 'T00:00:00').getDay()] || '')}, ${escapeText(formatDate(nextMeeting.meeting_date))}${nextMeeting.meeting_time ? ' &middot; ' + escapeText(nextMeeting.meeting_time) : ''}${nextMeeting.location ? ' &middot; ' + escapeText(nextMeeting.location) : ''}</p>
+            <p class="notice-links">
+              <a href="/meetings/${nextMeeting.id}">Agenda</a>
+              <a href="/meetings/${nextMeeting.id}/packet">Agenda packet</a>
+              <a href="/calendar">Meeting calendar</a>
+            </p>
           </div>
         </div>
-        <div class="hero-actions">
-          <a class="btn primary" href="/meetings/${nextMeeting.id}">View agenda</a>
-          <a class="btn ghost" href="/meetings/${nextMeeting.id}/packet">Agenda packet</a>
-          <a class="btn ghost" href="/calendar">Calendar</a>
-        </div>
       </section>`)
-    : raw(`<section class="home-hero is-empty" aria-labelledby="next-meeting-h">
-        <div>
-          <p class="hero-eyebrow">Next meeting</p>
-          <h2 class="hero-title" id="next-meeting-h">No meeting is scheduled yet</h2>
-          <p class="hero-meta">Agendas are posted here three days before each meeting.</p>
-        </div>
-        <div class="hero-actions">
-          <a class="btn primary" href="/meetings">Past meetings</a>
-          <a class="btn ghost" href="/calendar">Calendar</a>
-        </div>
+    : raw(`<section class="meeting-notice is-empty" aria-labelledby="next-meeting-h">
+        <p class="notice-kicker">Notice of next meeting</p>
+        <h2 class="notice-title" id="next-meeting-h">No meeting is scheduled at this time.</h2>
+        <p class="notice-meta">Agendas are posted here three days before each meeting.</p>
+        <p class="notice-links"><a href="/meetings">Past meetings</a><a href="/calendar">Meeting calendar</a></p>
       </section>`);
 
-  // Four doors, one for each thing people come here to find.
+  // The record, as an index rather than a row of tiles.
   const doors = [
-    ['/meetings', 'Meetings', 'Agendas, packets, minutes and votes.', plural(s.meetings, 'meeting', 'meetings')],
-    ['/legislation', 'Legislation', 'Every item from introduction to final action.', plural(s.matters, 'file', 'files')],
-    ['/policies', 'Policies', 'The Corporate Board Policies in force.', 'Browse policies'],
-    ['/org', 'Organization', 'Divisions, departments and who leads them.', 'View the chart'],
-  ].map(([href, t, d, c]) => `<li><a href="${href}"><span class="ql-title">${escapeText(t)}</span>`
-    + `<span class="ql-desc">${escapeText(d)}</span><span class="ql-count">${escapeText(c)}</span></a></li>`);
+    ['/meetings', 'Meetings', 'Agendas, agenda packets, minutes and recorded votes.', plural(s.meetings, 'meeting', 'meetings')],
+    ['/legislation', 'Legislation', 'Each item from introduction through final action.', plural(s.matters, 'file', 'files')],
+    ['/policies', 'Corporate Board Policies', 'The policies of the Board of Governors now in force.', ''],
+    ['/org', 'Organization', 'Divisions, departments and offices, and who leads each.', ''],
+  ].map(([href, t, d, c]) => `<li><a class="ix-title" href="${href}">${escapeText(t)}</a>`
+    + `<span class="ix-desc">${escapeText(d)}</span>${c ? `<span class="ix-count">${escapeText(c)}</span>` : ''}</li>`);
 
   const upcomingRows = upcoming.length ? upcoming.map((m) => html`
     <tr>
@@ -106,7 +101,7 @@ function dashboard(user = null) {
   const body = html`
     ${sessionBanner}
     ${hero}
-    <ul class="quick-links">${raw(doors.join(''))}</ul>
+    <ul class="record-index">${raw(doors.join(''))}</ul>
     <div class="grid-2">
       ${raw(card('Recently introduced',
         recentItems.length
@@ -129,7 +124,7 @@ function dashboard(user = null) {
   return layout({
     title: 'Home',
     h1: ORG.name,
-    subtitle: 'Meetings, agendas, votes and the legislation behind them — the Board\'s own record.',
+    subtitle: 'The official record of the Board: its meetings, agendas, votes and legislation.',
     active: '/',
     body,
   });
