@@ -570,11 +570,11 @@ button:disabled, .btn:disabled, input[type="submit"]:disabled, input[type="butto
   margin:-34px calc(50% - 50vw) 0;
   color:#fff;
   background:var(--bh-navy);
-  background-image:linear-gradient(180deg,var(--bh-navy) 0%,#0d2644 100%);
+  background-image:linear-gradient(160deg,#081626 0%,#0b1f36 45%,#1e4a7a 100%);
   overflow:hidden;
 }
 .hb-inner {
-  position:relative;
+  position:static;
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -623,14 +623,20 @@ button:disabled, .btn:disabled, input[type="submit"]:disabled, input[type="butto
 .hb-btn:hover { color:var(--bh-ink); background:#fff; border-color:#fff; }
 .hb-primary { color:var(--bh-ink); background:var(--bh-gold); border-color:var(--bh-gold); }
 .hb-primary:hover { background:#fff; border-color:#fff; }
+/* The seal as a large watermark, cropped by the band's right edge (after the
+   New York City Council's treatment): present, but behind the words. */
 .hb-seal {
-  flex:none;
-  width:300px;
-  height:300px;
-  opacity:.95;
-  filter:drop-shadow(0 10px 30px rgba(0,0,0,.35));
+  position:absolute;
+  z-index:0;
+  top:50%;
+  right:-150px;
+  width:620px;
+  height:620px;
+  transform:translateY(-50%);
+  opacity:.07;
+  pointer-events:none;
 }
-.hb-seal img, .hb-seal svg, .hb-seal .hb-seal-img { display:block; width:300px!important; height:300px!important; }
+.hb-seal img, .hb-seal svg, .hb-seal .hb-seal-img { display:block; width:100%!important; height:100%!important; }
 
 /* Four ways in. */
 .doors {
@@ -991,12 +997,12 @@ legend { padding:0 10px 0 0; color:var(--bh-ink); font-family:var(--font-display
   .doors { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .doors li:nth-child(3) { border-left:0; }
   .doors li:nth-child(n+3) { border-top:1px solid var(--bh-line-soft); }
-  .hb-seal, .hb-seal img, .hb-seal svg, .hb-seal .hb-seal-img { width:220px!important; height:220px!important; }
+  .hb-seal { width:520px; height:520px; right:-170px; }
   .home-cols { gap:40px; }
   .stat-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
 @media (max-width:900px) {
-  .hb-seal { display:none; }
+  .hb-seal { width:420px; height:420px; right:-190px; opacity:.08; }
   .home-cols { grid-template-columns:1fr; }
   .banner-search { order:3; flex-basis:100%; max-width:none; margin-left:0; }
   .mh-row { flex-wrap:wrap; }
