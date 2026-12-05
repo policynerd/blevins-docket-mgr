@@ -145,6 +145,16 @@ const bodies = {
   get(id) {
     return db.prepare('SELECT * FROM bodies WHERE id = ?').get(id);
   },
+  /**
+   * Who is on the body as of a date: the term has begun and has not ended.
+   * members() is every row ever recorded, former members included, and is
+   * for the record; anything that lists or counts the body uses this.
+   */
+  current(bodyId, asOf = null) {
+    const day = asOf || require('./util').todayISO();
+    return this.members(bodyId).filter((m) =>
+      !(m.start_date && m.start_date > day) && !(m.end_date && m.end_date < day));
+  },
   members(bodyId) {
     return db.prepare(`
       SELECT bm.*, p.full_name, p.district, p.photo_url, p.title
