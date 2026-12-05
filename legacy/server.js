@@ -46,6 +46,7 @@ const esign = require('./src/esign');
 const announcement = require('./src/announcement');
 const draftingView = require('./src/views/drafting');
 const amendEngine = require('./src/amend');
+const fileOutcome = require('./src/outcome');
 const docTemplates = require('./src/doc-templates');
 const { sameOrigin, safeUrl } = require('./src/security');
 const { setUser, forbidden } = require('./src/views/layout');
@@ -2305,7 +2306,9 @@ route('GET', /^\/admin\/meetings\/(\d+)\/live$/, (req, res, ctx) => {
 route('POST', /^\/admin\/agenda-items\/(\d+)\/open$/, (req, res, ctx) => {
   let r;
   try {
+    const before = repo.meetings.getItem(Number(ctx.params[0]));
     r = repo.voteAdmin.reopen(Number(ctx.params[0]), { userId: ctx.user ? ctx.user.id : null });
+    if (r && before && before.vote_status === 'closed') fileOutcome.retract(before);
   } catch (e) {
     // ROLL_ALREADY_OPEN, and now ON_CONSENT_CALENDAR: both are the clerk being
     // told why this is not the item to open, which is worth a sentence rather
@@ -2359,6 +2362,7 @@ route('POST', /^\/admin\/agenda-items\/(\d+)\/void$/, (req, res, ctx) => {
       reason: ctx.body && ctx.body.reason,
       userId: ctx.user ? ctx.user.id : null,
     });
+    fileOutcome.retract(item);
   } catch (e) {
     return sendJson(res, { error: e.message }, 400);
   }
@@ -2381,6 +2385,8 @@ for (const [step, fn] of [['announce', 'announce'], ['certify', 'certify'], ['pu
     try {
       const updated = repo.voteAdmin[fn](itemId, { userId: ctx.user ? ctx.user.id : null });
       if (!updated) return sendJson(res, { error: 'Not available yet' }, 409);
+      // A certified result is final: the file follows it.
+      if (fn === 'certify') fileOutcome.carry(itemId);
     } catch (e) {
       return sendJson(res, { error: e.message }, 409);
     }

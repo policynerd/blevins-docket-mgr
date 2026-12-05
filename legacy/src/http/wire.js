@@ -139,6 +139,7 @@ function mount(routes) {
     if (!item) return sendJson(res, { error: 'Not found' }, 404);
     try { kind.voice(item.id, { result: ctx.body && ctx.body.result }); }
     catch (e) { return sendJson(res, { error: e.message }, 409); }
+    require('../outcome').carry(item.id);
     live.pushUpdate(item.meeting_id);
     sendJson(res, { ok: true });
   });
