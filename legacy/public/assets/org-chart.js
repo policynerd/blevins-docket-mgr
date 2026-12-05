@@ -97,11 +97,18 @@
 
   chart
     .container(canvas)
+    .svgHeight(canvas.clientHeight)
     .data(data)
     .nodeId(function (d) { return d.id; })
     .parentNodeId(function (d) { return d.parentId; })
     .nodeWidth(function () { return 250; })
-    .nodeHeight(function () { return 122; })
+    .nodeHeight(function (d) {
+      // Room for a second line when the name wraps, so the spending bar keeps
+      // its margin instead of being pushed against the bottom edge.
+      var n = d.data || d;
+      var lines = String(n.name || '').length > 24 ? 2 : 1;
+      return 116 + (lines - 1) * 20 + (n.leader ? 0 : -18);
+    })
     .childrenMargin(function () { return 56; })
     .compactMarginBetween(function () { return 28; })
     .compactMarginPair(function () { return 40; })
