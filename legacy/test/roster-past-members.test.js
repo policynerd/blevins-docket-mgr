@@ -29,3 +29,22 @@ test('ended service leaves the roster and the expiring-terms list', () => {
   assert.match(past, /Gone Gail/);
   assert.ok(!repo.bodies.expiringTerms(100000).some((t) => t.full_name === 'Gone Gail'));
 });
+
+test('a body page lists only current members, with former ones folded away', () => {
+  const pages = require('../src/views/pages');
+  const body = db.prepare("INSERT INTO bodies (name, seats) VALUES ('Second Board', 5)").run().lastInsertRowid;
+  const add = (name, end, reason) => {
+    const p = db.prepare('INSERT INTO people (full_name) VALUES (?)').run(name).lastInsertRowid;
+    db.prepare("INSERT INTO body_members (body_id, person_id, role, start_date, end_date, end_reason) VALUES (?, ?, 'Member', '2024-01-01', ?, ?)")
+      .run(body, p, end, reason);
+  };
+  add('Current Cora', null, null);
+  add('Former Fred', '2026-01-01', 'Retired');
+  assert.deepEqual(repo.bodies.current(body).map((m) => m.full_name), ['Current Cora']);
+  const page = pages.bodyDetail(repo.bodies.get(body));
+  const [current, past] = page.split('Past members');
+  assert.match(current, /Current Cora/);
+  assert.match(current, /1 of 5 authorized seats/);
+  assert.doesNotMatch(current, /Former Fred/);
+  assert.match(past, /Former Fred/);
+});

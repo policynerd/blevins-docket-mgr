@@ -43,7 +43,7 @@ function bodiesAdmin() {
   const rows = repo.bodies.all().map((b) => {
     const refs = repo.bodies.references(b.id);
     const blocked = refs.meetings + refs.matters + refs.history > 0;
-    const memberCount = repo.bodies.members(b.id).length;
+    const memberCount = repo.bodies.current(b.id).length;
     const delControl = blocked
       ? `<span class="muted" title="Referenced by ${refs.meetings} meeting(s), ${refs.matters} file(s)">Has records</span>`
       : `<form method="post" action="/admin/bodies/${b.id}/delete" onsubmit="return confirm('Permanently delete this body? This cannot be undone.')" class="inline">

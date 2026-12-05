@@ -1239,7 +1239,7 @@ function personDetail(person, user) {
 function bodiesList() {
   const list = repo.bodies.all();
   const cards = list.map((b) => {
-    const members = repo.bodies.members(b.id);
+    const members = repo.bodies.current(b.id);
     return html`
       <a class="body-card" href="/bodies/${b.id}">
         <strong>${b.name}</strong>
@@ -1254,7 +1254,12 @@ function bodiesList() {
 }
 
 function bodyDetail(b, query = {}) {
-  const members = repo.bodies.members(b.id);
+  const members = repo.bodies.current(b.id);
+  const currentIds = new Set(members.map((m) => m.id));
+  const today = todayISO();
+  const past = repo.bodies.members(b.id)
+    .filter((m) => !currentIds.has(m.id) && m.end_date && m.end_date < today)
+    .sort((x, y) => String(y.end_date).localeCompare(String(x.end_date)));
   const meetings = repo.bodies.upcomingMeetings(b.id, 24);
   const legislation = repo.bodies.legislation(b.id);
 
@@ -1269,6 +1274,11 @@ function bodyDetail(b, query = {}) {
   const membersPanel = memberRows
     ? `<table class="data"><thead><tr><th>Name</th><th>Role</th><th>District</th><th>Voting</th></tr></thead><tbody>${memberRows}</tbody></table>`
     : emptyState('No members assigned.');
+  const pastPanel = past.length ? `<details class="past-members"><summary>Past members (${past.length})</summary>
+    <table class="data compact"><thead><tr><th>Name</th><th>Role</th><th>Served</th><th>Ended</th></tr></thead><tbody>${past.map((m) => html`
+      <tr><td><a href="/people/${m.person_id}">${m.full_name}</a></td><td>${m.role || 'Member'}</td>
+        <td>${m.start_date ? raw(formatDate(m.start_date) + ' \u2013 ') : ''}${raw(formatDate(m.end_date))}</td>
+        <td class="muted">${m.end_reason || ''}</td></tr>`).join('')}</tbody></table></details>` : '';
 
   const docCell = (url, label) => url
     ? `<a class="doc-link" href="${escapeText(url)}">${label}</a>`
@@ -1323,7 +1333,7 @@ function bodyDetail(b, query = {}) {
     </form>`;
 
   const tabbed = tabs([
-    { id: 'members', label: 'Members', count: members.length, html: membersPanel },
+    { id: 'members', label: 'Members', count: members.length, html: membersPanel + pastPanel },
     { id: 'meetings', label: 'Meetings', count: meetings.length, html: meetingsPanel },
     { id: 'legislation', label: 'Legislation', count: legislation.length, html: legPanel },
     { id: 'apply', label: 'Apply to serve', html: applyPanel },
