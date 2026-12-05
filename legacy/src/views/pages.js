@@ -60,7 +60,7 @@ function dashboard(user = null) {
           <p class="hb-meta flat">Agendas are posted here three days before each meeting.</p>
           <p class="hb-actions"><a class="hb-btn" href="/meetings">Past meetings</a></p>`}
         </div>
-        <div class="hb-seal" aria-hidden="true">${brandMark({ variant: 'dark', cls: 'hb-seal-img', size: 300 })}</div>
+        <div class="hb-seal" aria-hidden="true">${brandMark({ variant: 'light', cls: 'hb-seal-img', size: 300 })}</div>
       </div>
     </section>`);
 

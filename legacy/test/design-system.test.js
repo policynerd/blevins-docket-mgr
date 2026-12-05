@@ -63,3 +63,8 @@ test('the lockup names the parent company over the body', () => {
   assert.match(layout, /const PARENT_NAME = 'Blevins Holdings';/);
   assert.match(layout, /<span class="brand-rule"/);
 });
+
+test('the front-page band uses the reversed (light) seal, which reads on navy', () => {
+  const pages = fs.readFileSync(path.join(__dirname, '..', 'src', 'views', 'pages.js'), 'utf8');
+  assert.match(pages, /brandMark\(\{ variant: 'light', cls: 'hb-seal-img'/);
+});
