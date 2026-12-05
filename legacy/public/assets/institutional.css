@@ -638,24 +638,6 @@ button:disabled, .btn:disabled, input[type="submit"]:disabled, input[type="butto
 }
 .hb-seal img, .hb-seal svg, .hb-seal .hb-seal-img { display:block; width:100%!important; height:100%!important; }
 
-/* The headquarters, in white line, on the right of the band. */
-.hb-building {
-  position:relative;
-  z-index:1;
-  flex:0 1 560px;
-  margin:0 -20px 0 0;
-  text-align:center;
-}
-.hb-building img { display:block; width:100%; height:auto; }
-.hb-building figcaption {
-  margin-top:6px;
-  color:rgba(255,255,255,.6);
-  font-size:11.5px;
-  font-weight:700;
-  letter-spacing:.24em;
-  text-transform:uppercase;
-}
-
 /* Four ways in. */
 .doors {
   display:grid;
@@ -1016,13 +998,11 @@ legend { padding:0 10px 0 0; color:var(--bh-ink); font-family:var(--font-display
   .doors li:nth-child(3) { border-left:0; }
   .doors li:nth-child(n+3) { border-top:1px solid var(--bh-line-soft); }
   .hb-seal { width:520px; height:520px; right:-170px; }
-  .hb-building { flex-basis:420px; }
   .home-cols { gap:40px; }
   .stat-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
 @media (max-width:900px) {
   .hb-seal { width:420px; height:420px; right:-190px; opacity:.08; }
-  .hb-building { display:none; }
   .home-cols { grid-template-columns:1fr; }
   .banner-search { order:3; flex-basis:100%; max-width:none; margin-left:0; }
   .mh-row { flex-wrap:wrap; }
