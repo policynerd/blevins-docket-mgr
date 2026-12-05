@@ -1,7 +1,7 @@
 'use strict';
 
 const { html, raw, formatDate, formatDateTime, todayISO } = require('../util');
-const { layout, card, tabs, workflowStepper, statusBadge, typeBadge, emptyState, escapeText } = require('./layout');
+const { layout, card, tabs, workflowStepper, statusBadge, typeBadge, emptyState, escapeText, brandMark } = require('./layout');
 const { ORG } = require('../org');
 const { money } = require('./budget');
 const auth = require('../auth');
@@ -15,7 +15,6 @@ function dashboard(user = null) {
   const today = todayISO();
   const upcoming = repo.meetings.upcoming(today, 6, { publicOnly });
   const recent = repo.matters.search({ limit: 8, publicOnly });
-  const buckets = repo.statusBuckets({ publicOnly });
   // Both name a specific meeting on the front page — the live banner and the
   // "next meeting" line — so they follow the agenda's publication like the
   // rest of it, rather than announcing a meeting whose page returns 404.
@@ -28,14 +27,7 @@ function dashboard(user = null) {
 
   // The next meeting is the reason most people open this page, so it leads,
   // as a full-width card with its date set large and its agenda one click away.
-  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  function dateBlock(iso) {
-    const d = new Date(String(iso).slice(0, 10) + 'T00:00:00');
-    if (isNaN(d.getTime())) return '';
-    return `<div class="hero-date" aria-hidden="true"><span class="hd-m">${MON[d.getMonth()]}</span>`
-      + `<span class="hd-d">${d.getDate()}</span><span class="hd-w">${DAY[d.getDay()].slice(0, 3)}</span></div>`;
-  }
 
   const sessionBanner = inSession.length
     ? raw(`<div class="session-banner">
@@ -45,94 +37,69 @@ function dashboard(user = null) {
       </div>`)
     : '';
 
-  const hero = nextMeeting
-    ? raw(`<section class="home-hero" aria-labelledby="next-meeting-h">
-        <div>
-          <p class="hero-eyebrow">Next meeting</p>
-          <div class="hero-main">
-            ${dateBlock(nextMeeting.meeting_date)}
-            <div>
-              <h2 class="hero-title" id="next-meeting-h"><a href="/meetings/${nextMeeting.id}">${escapeText(nextMeeting.body_name)}</a></h2>
-              <p class="hero-meta">${escapeText(formatDate(nextMeeting.meeting_date))}${nextMeeting.meeting_time ? ' · ' + escapeText(nextMeeting.meeting_time) : ''}${nextMeeting.location ? ' · ' + escapeText(nextMeeting.location) : ''}</p>
-            </div>
-          </div>
+  // The front page opens on a navy band that carries the Board's seal and the
+  // next meeting: one strong statement instead of a stack of boxes.
+  const nmDate = nextMeeting ? new Date(String(nextMeeting.meeting_date).slice(0, 10) + 'T00:00:00') : null;
+  const nmLong = nmDate && !isNaN(nmDate.getTime())
+    ? `${DAY[nmDate.getDay()]}, ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][nmDate.getMonth()]} ${nmDate.getDate()}`
+    : '';
+  const band = raw(`<section class="home-band" aria-labelledby="home-h">
+      <div class="hb-inner">
+        <div class="hb-text">
+          ${nextMeeting ? `
+          <p class="hb-eyebrow">Next meeting</p>
+          <h1 class="hb-title" id="home-h"><a href="/meetings/${nextMeeting.id}">${escapeText(nmLong)}</a></h1>
+          <p class="hb-when">${escapeText(nextMeeting.body_name)}${nextMeeting.meeting_time ? `<span class="hb-time">${escapeText(nextMeeting.meeting_time)}</span>` : ''}</p>
+          ${nextMeeting.location ? `<p class="hb-meta">${escapeText(nextMeeting.location)}</p>` : ''}
+          <p class="hb-actions">
+            <a class="hb-btn hb-primary" href="/meetings/${nextMeeting.id}">View the agenda</a>
+            <a class="hb-btn" href="/meetings/${nextMeeting.id}/packet">Agenda packet</a>
+          </p>` : `
+          <p class="hb-eyebrow">Next meeting</p>
+          <h1 class="hb-title" id="home-h">Not yet scheduled</h1>
+          <p class="hb-meta flat">Agendas are posted here three days before each meeting.</p>
+          <p class="hb-actions"><a class="hb-btn" href="/meetings">Past meetings</a></p>`}
         </div>
-        <div class="hero-actions">
-          <a class="btn primary" href="/meetings/${nextMeeting.id}">View agenda</a>
-          <a class="btn ghost" href="/meetings/${nextMeeting.id}/packet">Agenda packet</a>
-          <a class="btn ghost" href="/calendar">Calendar</a>
-        </div>
-      </section>`)
-    : raw(`<section class="home-hero is-empty" aria-labelledby="next-meeting-h">
-        <div>
-          <p class="hero-eyebrow">Next meeting</p>
-          <h2 class="hero-title" id="next-meeting-h">No meeting is scheduled yet</h2>
-          <p class="hero-meta">Agendas are posted here three days before each meeting.</p>
-        </div>
-        <div class="hero-actions">
-          <a class="btn primary" href="/meetings">Past meetings</a>
-          <a class="btn ghost" href="/calendar">Calendar</a>
-        </div>
-      </section>`);
+        <div class="hb-seal" aria-hidden="true">${brandMark({ variant: 'dark', cls: 'hb-seal-img', size: 300 })}</div>
+      </div>
+    </section>`);
 
-  // Four doors, one for each thing people come here to find.
+  // Four ways in, as plain text under a short gold rule.
   const doors = [
     ['/meetings', 'Meetings', 'Agendas, packets, minutes and votes.', plural(s.meetings, 'meeting', 'meetings')],
     ['/legislation', 'Legislation', 'Every item from introduction to final action.', plural(s.matters, 'file', 'files')],
-    ['/policies', 'Policies', 'The Corporate Board Policies in force.', 'Browse policies'],
-    ['/org', 'Organization', 'Divisions, departments and who leads them.', 'View the chart'],
-  ].map(([href, t, d, c]) => `<li><a href="${href}"><span class="ql-title">${escapeText(t)}</span>`
-    + `<span class="ql-desc">${escapeText(d)}</span><span class="ql-count">${escapeText(c)}</span></a></li>`);
+    ['/policies', 'Policies', 'The Corporate Board Policies in force.', 'Browse'],
+    ['/org', 'Organization', 'Divisions, departments and who leads them.', 'View chart'],
+  ].map(([href, t, d, c]) => `<li><a href="${href}"><span class="dr-title">${escapeText(t)}</span>`
+    + `<span class="dr-desc">${escapeText(d)}</span><span class="dr-more">${escapeText(c)}</span></a></li>`);
 
-  const upcomingRows = upcoming.length ? upcoming.map((m) => html`
-    <tr>
-      <td>${raw(formatDateTime(m.meeting_date, m.meeting_time))}</td>
-      <td><a href="/meetings/${m.id}">${m.body_name}</a></td>
-      <td>${statusBadge(m.status)}</td>
-    </tr>`) : null;
-
-  const recentItems = recent.map((m) => html`
+  const recentItems = recent.slice(0, 6).map((m) => html`
     <li>
-      <span class="fl-num">${m.file_number}</span>
       <a class="fl-title" href="/legislation/${encodeURIComponent(m.file_number)}">${m.title}</a>
-      <span class="fl-type">${m.type || ''}</span>
-      <span class="fl-status">${statusBadge(m.status)}</span>
+      <span class="fl-meta"><span class="fl-num">${m.file_number}</span>${m.type ? ' · ' + m.type : ''} · ${statusBadge(m.status)}</span>
     </li>`);
 
-  const bucketBars = buckets.map((b) => html`
-    <li><a href="/legislation?status=${encodeURIComponent(b.status)}">
-      <span class="bucket-l">${b.status}</span><span class="bucket-n">${b.n}</span></a></li>`);
+  const upcomingItems = upcoming.slice(0, 5).map((m) => html`
+    <li>
+      <a class="up-title" href="/meetings/${m.id}">${m.body_name}</a>
+      <span class="up-when">${raw(formatDateTime(m.meeting_date, m.meeting_time))}</span>
+    </li>`);
+
+  const section = (title, more, inner) => `<section class="home-sec">
+      <div class="hs-head"><h2>${escapeText(title)}</h2>${more}</div>${inner}</section>`;
 
   const body = html`
     ${sessionBanner}
-    ${hero}
-    <ul class="quick-links">${raw(doors.join(''))}</ul>
-    <div class="grid-2">
-      ${raw(card('Recently introduced',
-        recentItems.length
-          ? `<ul class="file-list">${recentItems.join('')}</ul>`
-          : `<div class="card-body">${emptyState('Nothing has been introduced yet.')}</div>`,
-        { actions: '<a class="btn-link" href="/legislation">All legislation →</a>' })
-        .replace('<div class="card-body">', '<div class="card-body flush">'))}
-      <div>
-        ${raw(card('Upcoming meetings',
-          upcomingRows
-            ? `<table class="data"><thead><tr><th>When</th><th>Body</th><th>Status</th></tr></thead><tbody>${upcomingRows.join('')}</tbody></table>`
-            : emptyState('No upcoming meetings scheduled.'),
-          { actions: '<a class="btn-link" href="/calendar">Calendar →</a>' }))}
-        ${raw(card('Legislation by status',
-          `<ul class="bucket-list">${bucketBars.join('')}</ul>`)
-          .replace('<div class="card-body">', '<div class="card-body flush">'))}
-      </div>
+    ${band}
+    <ul class="doors">${raw(doors.join(''))}</ul>
+    <div class="home-cols">
+      ${raw(section('Recently introduced', '<a class="hs-more" href="/legislation">All legislation</a>',
+        recentItems.length ? `<ul class="file-list">${recentItems.join('')}</ul>` : emptyState('Nothing has been introduced yet.')))}
+      ${raw(section('Coming up', '<a class="hs-more" href="/calendar">Calendar</a>',
+        upcomingItems.length ? `<ul class="up-list">${upcomingItems.join('')}</ul>` : emptyState('No meetings are scheduled.')))}
     </div>
   `;
-  return layout({
-    title: 'Home',
-    h1: ORG.name,
-    subtitle: 'Meetings, agendas, votes and the legislation behind them — the Board\'s own record.',
-    active: '/',
-    body,
-  });
+  return layout({ title: 'Home', active: '/', body, heading: false });
 }
 
 // --- Legislation list --------------------------------------------------------

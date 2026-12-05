@@ -2080,6 +2080,66 @@ const org = {
     return { revenue: t.revenue, expense: t.expense, spent: spent.spent };
   },
 
+  /**
+   * One budget, followed down the organization: for every unit, what it holds
+   * itself and what it holds with everything beneath it.
+   *
+   * "Current" is the adopted amount plus amendments, the same figure the
+   * budget pages use. Spent is posted actuals; committed is the fiscal impact
+   * of items on the docket. Revenue lines are left out so a unit that collects
+   * fees does not appear to spend less. Lines not assigned to any unit are
+   * returned separately so the company total still adds up.
+   */
+  budgetRollup(budgetId) {
+    const rows = db.prepare(`
+      SELECT bl.org_unit_id AS unit_id,
+        COALESCE(SUM(bl.amount), 0) AS adopted,
+        COALESCE(SUM((SELECT COALESCE(SUM(a.amount),0) FROM budget_amendments a WHERE a.budget_line_id = bl.id)), 0) AS amended,
+        COALESCE(SUM((SELECT COALESCE(SUM(t.amount),0) FROM budget_transactions t WHERE t.budget_line_id = bl.id)), 0) AS spent,
+        COALESCE(SUM((SELECT COALESCE(SUM(m.fiscal_impact),0) FROM matters m WHERE m.budget_line_id = bl.id)), 0) AS committed,
+        COUNT(*) AS lines
+      FROM budget_lines bl
+      WHERE bl.budget_id = ? AND bl.kind != 'Revenue'
+      GROUP BY bl.org_unit_id`).all(budgetId);
+    const zero = () => ({ adopted: 0, amended: 0, current: 0, spent: 0, committed: 0, lines: 0 });
+    const add = (into, r) => {
+      into.adopted += r.adopted; into.amended += r.amended; into.current += r.adopted + r.amended;
+      into.spent += r.spent; into.committed += r.committed; into.lines += r.lines;
+    };
+    const units = this.all();
+    const own = new Map(units.map((u) => [u.id, zero()]));
+    const unassigned = zero();
+    const company = zero();
+    for (const r of rows) {
+      add(company, r);
+      if (r.unit_id != null && own.has(r.unit_id)) add(own.get(r.unit_id), r);
+      else add(unassigned, r);
+    }
+    const kids = new Map();
+    for (const u of units) {
+      const k = u.parent_id ?? null;
+      if (!kids.has(k)) kids.set(k, []);
+      kids.get(k).push(u.id);
+    }
+    const total = new Map();
+    const walk = (id, seen = new Set()) => {
+      if (total.has(id)) return total.get(id);
+      if (seen.has(id)) return zero();
+      seen.add(id);
+      const t = zero();
+      add(t, { ...own.get(id), adopted: own.get(id).adopted, amended: own.get(id).amended });
+      for (const c of kids.get(id) || []) {
+        const ct = walk(c, seen);
+        t.adopted += ct.adopted; t.amended += ct.amended; t.current += ct.current;
+        t.spent += ct.spent; t.committed += ct.committed; t.lines += ct.lines;
+      }
+      total.set(id, t);
+      return t;
+    };
+    for (const u of units) walk(u.id);
+    return { own, total, unassigned, company };
+  },
+
   /** Measures this unit has brought to the Board. */
   matters(unitId, limit = 25) {
     return db.prepare(`

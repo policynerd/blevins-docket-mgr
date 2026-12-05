@@ -35,7 +35,7 @@ test('body text is readable: 15px base and nothing set below 11px', () => {
 test('the masthead is navy with a gold rule, and so is the footer', () => {
   assert.match(css, /--bh-navy:#0b1f36;/);
   assert.match(css, /--bh-gold:#f2b630;/);
-  assert.match(css, /\.masthead \{[\s\S]*?background:var\(--bh-navy\);[\s\S]*?border-bottom:3px solid var\(--bh-gold\);/);
+  assert.match(css, /\.masthead \{[\s\S]*?background:var\(--bh-navy\);[\s\S]*?border-bottom:4px solid var\(--bh-gold\);/);
   assert.match(css, /\.site-footer \{[\s\S]*?background:var\(--bh-navy\);[\s\S]*?border-top:3px solid var\(--bh-gold\);/);
 });
 
@@ -49,6 +49,14 @@ test('one masthead, no left rail: modules across the top, sections beneath', () 
   assert.match(layout, /<nav class="mod-bar" aria-label="Modules">/);
   assert.match(layout, /function subNav\(/);
   assert.doesNotMatch(layout, /<aside class="sidebar"/);
+});
+
+test('set like a record: square corners, no shadows, no boxed sections', () => {
+  assert.match(css, /--r:0;/);
+  assert.match(css, /--lift:none;/);
+  assert.match(css, /--rule:3px double var\(--bh-ink\);/);
+  assert.match(css, /\.card-head h2::after[\s\S]*?background:var\(--bh-gold\);/);
+  assert.doesNotMatch(css, /border-radius:999px/);
 });
 
 test('the lockup names the parent company over the body', () => {
