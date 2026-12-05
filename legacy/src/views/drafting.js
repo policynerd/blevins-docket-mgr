@@ -317,7 +317,7 @@ function codeIndex() {
     </section>`).join('');
 
   const body = html`
-    ${sections.length ? raw(groups) : emptyState('No sections have been codified yet.')}`;
+    ${raw(sections.length ? groups : emptyState('No sections have been codified yet.'))}`;
   return layout({
     title: 'Board Code',
     h1: 'The Board Code',

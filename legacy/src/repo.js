@@ -310,6 +310,7 @@ const bodies = {
       JOIN people p ON p.id = bm.person_id
       JOIN bodies b ON b.id = bm.body_id
       WHERE bm.end_date IS NOT NULL
+        AND (bm.end_reason IS NULL OR bm.end_reason = '')
         AND date(bm.end_date) <= date('now', '+' || ? || ' days')
       ORDER BY bm.end_date`).all(days);
   },

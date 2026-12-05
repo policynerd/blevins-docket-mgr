@@ -238,7 +238,12 @@ function membersPage(user) {
     <h3 class="tab-h">Vacant seats</h3>
     <table class="data compact"><thead><tr><th>Body</th><th>Filled</th><th></th></tr></thead><tbody>${vacRows}</tbody></table>`);
   const rosterCards = allBodies.map((b) => {
-    const members = repo.bodies.seatStatus(b.id);
+    const all = repo.bodies.seatStatus(b.id);
+    // Service that has ended (a last day in the past, or a recorded cause)
+    // is history: it moves out of the roster into "Past members".
+    const ended = (mm) => !!mm.end_reason || (!!mm.end_date && mm.end_date < today);
+    const members = all.filter((mm) => !ended(mm));
+    const past = all.filter(ended);
     const sitting = members.filter(isSitting);
     const rows = members.length ? members.map((mm) => html`
       <tr class="${mm.onRoll ? '' : 'off-roll'}">
@@ -250,17 +255,22 @@ function membersPage(user) {
             <input type="date" name="end_date" value="${escapeText(mm.end_date || '')}">
             <button type="submit" class="btn-link">save term</button>
           </form>`) : raw(mm.end_date ? `Term ends ${escapeText(mm.end_date)}` : '')}</td>
-        <td>${isClerk ? raw(mm.end_date
-    ? `<span class="muted">Concluded ${escapeText(mm.end_date)}${mm.end_reason ? ` \u00b7 ${escapeText(mm.end_reason)}` : ''}</span>`
-    : `<a class="btn-link" href="/govern/members/retire?member=${mm.id}">Retire\u2026</a>`) : ''}</td>
+        <td>${isClerk ? raw(`<a class="btn-link" href="/govern/members/retire?member=${mm.id}">Retire\u2026</a>`) : ''}</td>
       </tr>`).join('') : `<tr><td colspan="4" class="muted">No members.</td></tr>`;
+    const pastRows = past.map((mm) => html`
+      <tr><td><a href="/people/${mm.person_id}">${mm.full_name}</a></td>
+        <td>${mm.role || 'Member'}</td>
+        <td>${mm.start_date ? raw(formatDate(mm.start_date) + ' \u2013 ') : ''}${raw(mm.end_date ? formatDate(mm.end_date) : '')}</td>
+        <td class="muted">${mm.end_reason || ''}</td></tr>`).join('');
+    const pastBlock = past.length ? `<details class="past-members"><summary>Past members (${past.length})</summary>
+      <table class="data compact"><thead><tr><th>Member</th><th>Role</th><th>Served</th><th>Ended</th></tr></thead><tbody>${pastRows}</tbody></table></details>` : '';
     const voting = sitting.filter((m) => m.onRoll).length;
     const seatNote = b.seats != null
       ? ` \u2014 ${sitting.length}/${b.seats} seats${b.seats > sitting.length ? `, ${b.seats - sitting.length} vacant` : ''}`
         + (voting === sitting.length ? '' : `, ${voting} voting`)
       : '';
     return card(b.name + seatNote,
-      `<table class="data compact"><thead><tr><th>Member</th><th>Role</th><th>Term</th><th></th></tr></thead><tbody>${rows}</tbody></table>`);
+      `<table class="data compact"><thead><tr><th>Member</th><th>Role</th><th>Term</th><th></th></tr></thead><tbody>${rows}</tbody></table>${pastBlock}`);
   }).join('');
   const seatLink = isClerk ? card('Seat a governor', html`<p><a class="btn primary" href="/govern/members/seat">Seat a governor \u2192</a></p>`) : '';
   return layout({

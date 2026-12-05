@@ -1207,3 +1207,8 @@ table.meeting-items tbody tr:nth-child(even) td { background:transparent; }
   .main-area { width:100%; padding:0; }
   .card { box-shadow:none; }
 }
+
+/* Membership: ended service folds away under each roster. */
+.past-members { margin-top:14px; }
+.past-members summary { cursor:pointer; color:var(--bh-navy); font-weight:700; font-size:13px; letter-spacing:.04em; }
+.past-members table { margin-top:8px; opacity:.85; }
