@@ -590,7 +590,7 @@ function tasRegister(query = {}, user = null) {
       <td>${escapeText(a.title || '')}</td>
       <td>${escapeText(a.fund_type || '')}</td>
       <td>${escapeText(a.avail || '')}</td></tr>`).join('')}</tbody></table>`
-    : emptyState(q ? `No accounts match "${escapeText(q)}".` : 'No accounts registered yet.');
+    : emptyState(q ? `No accounts match "${q}".` : 'No accounts registered yet.');
 
   const search = `<form class="form inline-form" method="get" action="/budget/accounts">
     <div class="form-row">
