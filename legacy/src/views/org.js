@@ -35,10 +35,48 @@ function nodeHtml(u) {
   </li>`;
 }
 
+// --- Chart (boxes and connecting lines) ------------------------------------
+// The top two levels run across the page as a true tree; everything below a
+// division hangs beneath it as a stack, so ten divisions still fit in a
+// scrollable width instead of an unreadable one.
+function chartLeader(u) {
+  const l = repo.org.leader(u);
+  if (!l) return '<span class="oc-leader vacant">Vacant</span>';
+  return `<span class="oc-leader">${escapeText(l.full_name)}${l.title ? `<span class="oc-title">${escapeText(l.title)}</span>` : ''}</span>`;
+}
+function chartCard(u, cls = '') {
+  return `<a class="oc-card ${cls} oc-${escapeText(String(u.level).toLowerCase())}" href="/org/${u.id}">`
+    + `<span class="oc-level">${escapeText(u.level)}</span>`
+    + `<span class="oc-name">${escapeText(u.name)}</span>${chartLeader(u)}</a>`;
+}
+function chartStack(nodes) {
+  if (!nodes || !nodes.length) return '';
+  return `<ul class="oc-stack">${nodes.map((n) => `<li>${chartCard(n)}${chartStack(n.children)}</li>`).join('')}</ul>`;
+}
+function orgChart(tree) {
+  return `<div class="oc-wrap" tabindex="0" aria-label="Organization chart; scroll sideways to see every division">
+    <div class="oc">
+      <div class="oc-root"><div class="oc-card root"><span class="oc-level">Company</span><span class="oc-name">Blevins Holdings LLC</span></div></div>
+      <ul class="oc-divs">${tree.map((d) => `<li>${chartCard(d, 'div')}${chartStack(d.children)}</li>`).join('')}</ul>
+    </div>
+  </div>`;
+}
+
 function orgDirectory() {
   const tree = repo.org.tree();
   const counts = repo.org.counts();
   const stat = (n, l) => `<div class="stat"><span class="stat-n">${n}</span><span class="stat-l">${l}</span></div>`;
+  const views = tree.length
+    ? `<div class="oc-views">
+        <input type="radio" name="oc-view" id="oc-view-chart" class="oc-radio" checked>
+        <input type="radio" name="oc-view" id="oc-view-list" class="oc-radio">
+        <div class="oc-switch" role="group" aria-label="View">
+          <label for="oc-view-chart">Chart</label><label for="oc-view-list">List</label>
+        </div>
+        <div class="oc-pane oc-pane-chart">${orgChart(tree)}</div>
+        <div class="oc-pane oc-pane-list"><ul class="org-tree">${tree.map(nodeHtml).join('')}</ul></div>
+      </div>`
+    : emptyState('No organizational units defined yet.');
   const body = html`
     <div class="stat-grid small">
       ${raw(stat(counts.Division, 'Divisions'))}
@@ -46,9 +84,7 @@ function orgDirectory() {
       ${raw(stat(counts.Office, 'Offices'))}
       ${raw(stat(counts.Unit, 'Units'))}
     </div>
-    ${raw(card('Organizational structure', tree.length
-      ? `<ul class="org-tree">${tree.map(nodeHtml).join('')}</ul>`
-      : emptyState('No organizational units defined yet.'),
+    ${raw(card('Organizational structure', views,
       { actions: '<a class="btn-link" href="/admin/org">Manage</a>' }))}`;
   return layout({ title: 'Organization', active: '/org',
     subtitle: 'Divisions, departments, offices, and units — each with its leader.', body });
