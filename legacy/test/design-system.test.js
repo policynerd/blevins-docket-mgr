@@ -51,11 +51,11 @@ test('one masthead, no left rail: modules across the top, sections beneath', () 
   assert.doesNotMatch(layout, /<aside class="sidebar"/);
 });
 
-test('set like a record: square corners, no shadows, rules instead of boxes', () => {
+test('set like a record: square corners, no shadows, no boxed sections', () => {
   assert.match(css, /--r:0;/);
   assert.match(css, /--lift:none;/);
   assert.match(css, /--rule:3px double var\(--bh-ink\);/);
-  assert.match(css, /\.card-head, \.sp-head, \.panel-head, \.section-head \{[\s\S]*?border-bottom:var\(--rule\);/);
+  assert.match(css, /\.card-head h2::after[\s\S]*?background:var\(--bh-gold\);/);
   assert.doesNotMatch(css, /border-radius:999px/);
 });
 
