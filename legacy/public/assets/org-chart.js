@@ -53,16 +53,16 @@
     var ring = (n._highlighted || n._upToTheRootHighlighted) ? '0 0 0 3px #f2b630' : '0 1px 2px rgba(8,22,38,.08)';
 
     var money_ = b && b.current
-      ? '<div style="margin-top:8px;display:flex;justify-content:space-between;align-items:baseline;font:700 13px Calibri,Carlito,Arial,sans-serif;color:' + ink + '">'
+      ? '<div style="margin-top:auto;padding-top:8px;display:flex;justify-content:space-between;align-items:baseline;font:700 13px Calibri,Carlito,Arial,sans-serif;color:' + ink + '">'
         + '<span>' + money(b.current) + '</span>'
         + '<span style="font-weight:400;color:' + sub + '">' + Math.round(p) + '% spent</span></div>'
         + '<div style="margin-top:5px;height:5px;background:' + (isRoot ? 'rgba(255,255,255,.18)' : '#e9e4da') + '">'
         + '<div style="height:5px;width:' + Math.min(p, 100).toFixed(1) + '%;background:' + (isRoot ? '#f2b630' : TONE[t]) + '"></div></div>'
-      : '<div style="margin-top:8px;font:italic 12px Calibri,Carlito,Arial,sans-serif;color:' + sub + '">No budget assigned</div>';
+      : '<div style="margin-top:auto;padding-top:8px;font:italic 12px Calibri,Carlito,Arial,sans-serif;color:' + sub + '">No budget assigned</div>';
 
     return '<div style="width:' + d.width + 'px;height:' + d.height + 'px;box-sizing:border-box;padding:11px 14px 12px;'
       + 'background:' + bg + ';border:1px solid ' + (isRoot ? '#0b1f36' : '#d9d2c4') + ';border-top:4px solid ' + edge + ';'
-      + 'box-shadow:' + ring + ';font-family:Calibri,Carlito,Arial,sans-serif;overflow:hidden;cursor:pointer">'
+      + 'box-shadow:' + ring + ';font-family:Calibri,Carlito,Arial,sans-serif;overflow:hidden;cursor:pointer;display:flex;flex-direction:column">'
       + '<div style="font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:' + (isRoot ? '#f2b630' : sub) + '">' + esc(n.level) + '</div>'
       + '<div style="margin-top:3px;font:17px/1.15 \'Times New Roman\',Times,serif;color:' + ink + ';'
       + 'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + esc(n.name) + '</div>'
@@ -97,11 +97,14 @@
 
   chart
     .container(canvas)
+    .svgHeight(canvas.clientHeight)
     .data(data)
     .nodeId(function (d) { return d.id; })
     .parentNodeId(function (d) { return d.parentId; })
     .nodeWidth(function () { return 250; })
-    .nodeHeight(function () { return 122; })
+    // Every box the same size, tall enough for a two-line name; the figures
+    // sit on the bottom of each box so the bars line up across a row.
+    .nodeHeight(function () { return 140; })
     .childrenMargin(function () { return 56; })
     .compactMarginBetween(function () { return 28; })
     .compactMarginPair(function () { return 40; })
