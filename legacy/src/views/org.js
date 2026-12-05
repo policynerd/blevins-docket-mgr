@@ -35,48 +35,112 @@ function nodeHtml(u) {
   </li>`;
 }
 
-// --- Chart (boxes and connecting lines) ------------------------------------
-// The top two levels run across the page as a true tree; everything below a
-// division hangs beneath it as a stack, so ten divisions still fit in a
-// scrollable width instead of an unreadable one.
-function chartLeader(u) {
-  const l = repo.org.leader(u);
-  if (!l) return '<span class="oc-leader vacant">Vacant</span>';
-  return `<span class="oc-leader">${escapeText(l.full_name)}${l.title ? `<span class="oc-title">${escapeText(l.title)}</span>` : ''}</span>`;
-}
-function chartCard(u, cls = '') {
-  return `<a class="oc-card ${cls} oc-${escapeText(String(u.level).toLowerCase())}" href="/org/${u.id}">`
-    + `<span class="oc-level">${escapeText(u.level)}</span>`
-    + `<span class="oc-name">${escapeText(u.name)}</span>${chartLeader(u)}</a>`;
-}
-function chartStack(nodes) {
-  if (!nodes || !nodes.length) return '';
-  return `<ul class="oc-stack">${nodes.map((n) => `<li>${chartCard(n)}${chartStack(n.children)}</li>`).join('')}</ul>`;
-}
-function orgChart(tree) {
-  return `<div class="oc-wrap" tabindex="0" aria-label="Organization chart; scroll sideways to see every division">
-    <div class="oc">
-      <div class="oc-root"><div class="oc-card root"><span class="oc-level">Company</span><span class="oc-name">Blevins Holdings LLC</span></div></div>
-      <ul class="oc-divs">${tree.map((d) => `<li>${chartCard(d, 'div')}${chartStack(d.children)}</li>`).join('')}</ul>
-    </div>
-  </div>`;
+// --- Chart --------------------------------------------------------------------
+// Drawn in the browser by d3-org-chart (public/assets/vendor) from the JSON
+// below, so it can pan, zoom, collapse, search and colour by spending. The
+// indented list underneath stays as the no-script and small-screen view.
+
+// The budget the chart follows: the one asked for, else the newest adopted
+// one, else the newest of any status.
+const fyLabel = (fy) => `FY ${String(fy || '').replace(/^FY\s*/i, '')}`;
+
+function pickBudget(query) {
+  const all = repo.budget.all();
+  if (!all.length) return { all, b: null };
+  const want = Number(query && query.budget);
+  const b = all.find((x) => x.id === want)
+    || all.find((x) => x.status === 'Adopted')
+    || all[0];
+  return { all, b };
 }
 
-function orgDirectory() {
+function chartData(tree, roll) {
+  const out = [];
+  const fig = (t) => (t ? { current: t.current, spent: t.spent, committed: t.committed, adopted: t.adopted } : null);
+  out.push({ id: 'root', parentId: '', level: 'Company', name: 'Blevins Holdings LLC', leader: '', title: '', href: '',
+    budget: roll ? fig(roll.company) : null, unassigned: roll ? roll.unassigned.current : 0 });
+  const visit = (u, parent) => {
+    const l = repo.org.leader(u);
+    out.push({
+      id: String(u.id), parentId: parent, level: u.level, name: u.name,
+      leader: l ? l.full_name : '', title: l ? (l.title || '') : '', href: `/org/${u.id}`,
+      budget: roll ? fig(roll.total.get(u.id)) : null,
+      ownBudget: roll ? fig(roll.own.get(u.id)) : null,
+    });
+    (u.children || []).forEach((c) => visit(c, String(u.id)));
+  };
+  tree.forEach((d) => visit(d, 'root'));
+  return out;
+}
+
+function listBudget(u, roll) {
+  const t = roll && roll.total.get(u.id);
+  if (!t || !t.current) return '';
+  const { money } = require('./budget');
+  const pct = t.current ? Math.round((t.spent / t.current) * 100) : 0;
+  return ` <span class="org-budget">${escapeText(money(t.current))} &middot; ${pct}% spent</span>`;
+}
+
+function orgDirectory(query = {}) {
   const tree = repo.org.tree();
   const counts = repo.org.counts();
+  const { all, b } = pickBudget(query);
+  const roll = b ? repo.org.budgetRollup(b.id) : null;
   const stat = (n, l) => `<div class="stat"><span class="stat-n">${n}</span><span class="stat-l">${l}</span></div>`;
+
+  const nodeWithBudget = (u) => {
+    const kids = u.children && u.children.length
+      ? `<ul class="org-children">${u.children.map(nodeWithBudget).join('')}</ul>` : '';
+    return `<li class="org-node"><div class="org-row">${levelBadge(u.level)}`
+      + `<a class="org-name" href="/org/${u.id}">${escapeText(u.name)}</a>${leaderLine(u)}${listBudget(u, roll)}</div>${kids}</li>`;
+  };
+
+  const budgetPicker = all.length ? `<form class="oc-budget-pick" method="get" action="/org">
+      <label for="oc-budget">Budget</label>
+      <select id="oc-budget" name="budget" onchange="this.form.submit()">
+        ${all.map((x) => `<option value="${x.id}"${b && x.id === b.id ? ' selected' : ''}>${escapeText(fyLabel(x.fiscal_year))} (${escapeText(x.status)})</option>`).join('')}
+      </select>
+      <noscript><button type="submit">Show</button></noscript>
+    </form>` : '';
+
+  const data = JSON.stringify(chartData(tree, roll)).replace(/</g, '\\u003c');
   const views = tree.length
-    ? `<div class="oc-views">
-        <input type="radio" name="oc-view" id="oc-view-chart" class="oc-radio" checked>
-        <input type="radio" name="oc-view" id="oc-view-list" class="oc-radio">
-        <div class="oc-switch" role="group" aria-label="View">
-          <label for="oc-view-chart">Chart</label><label for="oc-view-list">List</label>
+    ? `<div class="oc2">
+        <div class="oc2-toolbar" hidden>
+          <input type="search" class="oc2-search" placeholder="Find a unit or a person" aria-label="Find a unit or a person">
+          <div class="oc2-group" role="group" aria-label="Colour">
+            <button type="button" data-color="none" class="on">Plain</button>
+            <button type="button" data-color="spent">Color by % spent</button>
+          </div>
+          <div class="oc2-group" role="group" aria-label="View">
+            <button type="button" data-act="expand">Expand all</button>
+            <button type="button" data-act="collapse">Collapse</button>
+            <button type="button" data-act="fit">Fit</button>
+            <button type="button" data-act="in" aria-label="Zoom in">+</button>
+            <button type="button" data-act="out" aria-label="Zoom out">&minus;</button>
+          </div>
         </div>
-        <div class="oc-pane oc-pane-chart">${orgChart(tree)}</div>
-        <div class="oc-pane oc-pane-list"><ul class="org-tree">${tree.map(nodeHtml).join('')}</ul></div>
-      </div>`
+        <div class="oc2-legend" hidden>
+          <span><i class="lg-ok"></i>Under 75% spent</span><span><i class="lg-warn"></i>75–100%</span><span><i class="lg-over"></i>Over budget</span>
+        </div>
+        <div class="oc2-canvas" aria-label="Organization chart" hidden></div>
+        <script type="application/json" id="oc2-data">${data}</script>
+        <div class="oc2-fallback"><ul class="org-tree">${tree.map(nodeWithBudget).join('')}</ul></div>
+      </div>
+      <script src="/assets/vendor/d3.v7.9.2.min.js"></script>
+      <script src="/assets/vendor/d3-flextree.v2.1.2.min.js"></script>
+      <script src="/assets/vendor/d3-org-chart.v3.1.1.min.js"></script>
+      <script src="/assets/org-chart.js"></script>`
     : emptyState('No organizational units defined yet.');
+
+  const { money } = require('./budget');
+  const totalNote = roll
+    ? `<p class="oc-total">${escapeText(fyLabel(b.fiscal_year))} expense budget <strong>${escapeText(money(roll.company.current))}</strong>`
+      + ` &middot; spent <strong>${escapeText(money(roll.company.spent))}</strong>`
+      + (roll.unassigned.current ? ` &middot; <a href="/budget/${b.id}">${escapeText(money(roll.unassigned.current))} not yet assigned to a unit</a>` : '')
+      + '</p>'
+    : '<p class="oc-total">No budget has been entered yet, so the chart shows structure only.</p>';
+
   const body = html`
     <div class="stat-grid small">
       ${raw(stat(counts.Division, 'Divisions'))}
@@ -84,10 +148,10 @@ function orgDirectory() {
       ${raw(stat(counts.Office, 'Offices'))}
       ${raw(stat(counts.Unit, 'Units'))}
     </div>
-    ${raw(card('Organizational structure', views,
-      { actions: '<a class="btn-link" href="/admin/org">Manage</a>' }))}`;
+    ${raw(card('Organizational structure', totalNote + views,
+      { actions: `${budgetPicker}<a class="btn-link" href="/admin/org">Manage</a>` }))}`;
   return layout({ title: 'Organization', active: '/org',
-    subtitle: 'Divisions, departments, offices, and units — each with its leader.', body });
+    subtitle: 'Divisions, departments, offices and units, with who leads each and the budget each holds.', body });
 }
 
 // --- Unit detail -------------------------------------------------------------

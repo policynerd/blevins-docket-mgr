@@ -698,7 +698,7 @@ route('GET', /^\/policies\/(\d+)$/, (req, res, ctx) => {
   if (!p || (p.status === 'Draft' && !auth.hasRole(ctx.user, 'clerk'))) return sendHtml(res, pages.notFound(), 404);
   sendHtml(res, policiesView.policyDetail(p));
 });
-route('GET', /^\/org\/?$/, (req, res) => sendHtml(res, orgView.orgDirectory()));
+route('GET', /^\/org\/?$/, (req, res, ctx) => sendHtml(res, orgView.orgDirectory(ctx.query)));
 route('GET', /^\/org\/(\d+)$/, (req, res, ctx) => {
   const u = repo.org.get(Number(ctx.params[0]));
   if (!u) return sendHtml(res, pages.notFound(), 404);
