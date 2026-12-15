@@ -1,7 +1,7 @@
 'use strict';
 
 const { html, raw, formatDate, formatDateTime, todayISO } = require('../util');
-const { layout, card, tabs, workflowStepper, statusBadge, typeBadge, emptyState, escapeText } = require('./layout');
+const { layout, card, tabs, workflowStepper, statusBadge, typeBadge, emptyState, escapeText, brandMark } = require('./layout');
 const { ORG } = require('../org');
 const { money } = require('./budget');
 const auth = require('../auth');
@@ -15,7 +15,6 @@ function dashboard(user = null) {
   const today = todayISO();
   const upcoming = repo.meetings.upcoming(today, 6, { publicOnly });
   const recent = repo.matters.search({ limit: 8, publicOnly });
-  const buckets = repo.statusBuckets({ publicOnly });
   // Both name a specific meeting on the front page — the live banner and the
   // "next meeting" line — so they follow the agenda's publication like the
   // rest of it, rather than announcing a meeting whose page returns 404.
@@ -24,35 +23,11 @@ function dashboard(user = null) {
   const next = repo.meetings.nextScheduled(today);
   const nextMeeting = canSee(next) ? next : null;
 
-  const statCards = [
-    ['Legislative files', s.matters, '/legislation'],
-    ['In progress', s.pending, '/legislation?status=In+Committee'],
-    ['Passed / enacted', s.enacted, '/legislation?status=Passed'],
-    ['Meetings', s.meetings, '/calendar'],
-    ['Bodies', s.bodies, '/bodies'],
-    ['Officials', s.people, '/people'],
-  ].map(([label, n, href]) => html`
-    <a class="stat" href="${href}"><span class="stat-n">${n}</span><span class="stat-l">${label}</span></a>`);
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-  const upcomingRows = upcoming.length ? upcoming.map((m) => html`
-    <tr>
-      <td>${raw(formatDateTime(m.meeting_date, m.meeting_time))}</td>
-      <td><a href="/meetings/${m.id}">${m.body_name}</a></td>
-      <td>${m.location || ''}</td>
-      <td>${statusBadge(m.status)}</td>
-    </tr>`) : null;
-
-  const recentRows = recent.map((m) => html`
-    <tr>
-      <td><a href="/legislation/${encodeURIComponent(m.file_number)}">${m.file_number}</a></td>
-      <td>${typeBadge(m.type)}</td>
-      <td class="title-cell">${m.title}</td>
-      <td>${statusBadge(m.status)}</td>
-    </tr>`);
-
-  const bucketBars = buckets.map((b) => html`
-    <li><a href="/legislation?status=${encodeURIComponent(b.status)}">
-      <span class="bucket-l">${b.status}</span><span class="bucket-n">${b.n}</span></a></li>`);
+  // The next meeting is the reason most people open this page, so it leads,
+  // as a full-width card with its date set large and its agenda one click away.
+  const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
   const sessionBanner = inSession.length
     ? raw(`<div class="session-banner">
@@ -62,39 +37,69 @@ function dashboard(user = null) {
       </div>`)
     : '';
 
-  const nextCard = nextMeeting
-    ? raw(`<div class="next-meeting-strip">
-        <span class="nm-label">Next meeting</span>
-        <span class="nm-body"><a href="/meetings/${nextMeeting.id}">${escapeText(nextMeeting.body_name)}</a></span>
-        <span class="nm-when">${escapeText(formatDate(nextMeeting.meeting_date))}${nextMeeting.meeting_time ? ' · ' + escapeText(nextMeeting.meeting_time) : ''}${nextMeeting.location ? ' · ' + escapeText(nextMeeting.location) : ''}</span>
-        <a class="btn-link" href="/docket">Today's docket →</a>
-      </div>`)
-    : raw(`<div class="next-meeting-strip"><span class="nm-label">No upcoming meetings scheduled</span> <a class="btn-link" href="/docket">Today's docket →</a></div>`);
+  // The front page opens on a navy band that carries the Board's seal and the
+  // next meeting: one strong statement instead of a stack of boxes.
+  const nmDate = nextMeeting ? new Date(String(nextMeeting.meeting_date).slice(0, 10) + 'T00:00:00') : null;
+  const nmLong = nmDate && !isNaN(nmDate.getTime())
+    ? `${DAY[nmDate.getDay()]}, ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][nmDate.getMonth()]} ${nmDate.getDate()}`
+    : '';
+  const band = raw(`<section class="home-band" aria-labelledby="home-h">
+      <div class="hb-inner">
+        <div class="hb-text">
+          ${nextMeeting ? `
+          <p class="hb-eyebrow">Next meeting</p>
+          <h1 class="hb-title" id="home-h"><a href="/meetings/${nextMeeting.id}">${escapeText(nmLong)}</a></h1>
+          <p class="hb-when">${escapeText(nextMeeting.body_name)}${nextMeeting.meeting_time ? `<span class="hb-time">${escapeText(nextMeeting.meeting_time)}</span>` : ''}</p>
+          ${nextMeeting.location ? `<p class="hb-meta">${escapeText(nextMeeting.location)}</p>` : ''}
+          <p class="hb-actions">
+            <a class="hb-btn hb-primary" href="/meetings/${nextMeeting.id}">View the agenda</a>
+            <a class="hb-btn" href="/meetings/${nextMeeting.id}/packet">Agenda packet</a>
+          </p>` : `
+          <p class="hb-eyebrow">Next meeting</p>
+          <h1 class="hb-title" id="home-h">Not yet scheduled</h1>
+          <p class="hb-meta flat">Agendas are posted here three days before each meeting.</p>
+          <p class="hb-actions"><a class="hb-btn" href="/meetings">Past meetings</a></p>`}
+        </div>
+        <div class="hb-seal" aria-hidden="true">${brandMark({ variant: 'light', cls: 'hb-seal-img', size: 300 })}</div>
+      </div>
+    </section>`);
+
+  // Four ways in, as plain text under a short gold rule.
+  const doors = [
+    ['/meetings', 'Meetings', 'Agendas, packets, minutes and votes.', plural(s.meetings, 'meeting', 'meetings')],
+    ['/legislation', 'Legislation', 'Every item from introduction to final action.', plural(s.matters, 'file', 'files')],
+    ['/policies', 'Policies', 'The Corporate Board Policies in force.', 'Browse'],
+    ['/org', 'Organization', 'Divisions, departments and who leads them.', 'View chart'],
+  ].map(([href, t, d, c]) => `<li><a href="${href}"><span class="dr-title">${escapeText(t)}</span>`
+    + `<span class="dr-desc">${escapeText(d)}</span><span class="dr-more">${escapeText(c)}</span></a></li>`);
+
+  const recentItems = recent.slice(0, 6).map((m) => html`
+    <li>
+      <a class="fl-title" href="/legislation/${encodeURIComponent(m.file_number)}">${m.title}</a>
+      <span class="fl-meta"><span class="fl-num">${m.file_number}</span>${m.type ? ' · ' + m.type : ''} · ${statusBadge(m.status)}</span>
+    </li>`);
+
+  const upcomingItems = upcoming.slice(0, 5).map((m) => html`
+    <li>
+      <a class="up-title" href="/meetings/${m.id}">${m.body_name}</a>
+      <span class="up-when">${raw(formatDateTime(m.meeting_date, m.meeting_time))}</span>
+    </li>`);
+
+  const section = (title, more, inner) => `<section class="home-sec">
+      <div class="hs-head"><h2>${escapeText(title)}</h2>${more}</div>${inner}</section>`;
 
   const body = html`
     ${sessionBanner}
-    ${nextCard}
-    <div class="stat-grid">${raw(statCards.join(''))}</div>
-    <div class="grid-2">
-      ${raw(card('Upcoming meetings',
-        upcomingRows
-          ? `<table class="data"><thead><tr><th>When</th><th>Body</th><th>Location</th><th>Status</th></tr></thead><tbody>${upcomingRows.join('')}</tbody></table>`
-          : emptyState('No upcoming meetings scheduled.'),
-        { actions: '<a class="btn-link" href="/calendar">Full calendar →</a>' }))}
-      ${raw(card('Legislation by status',
-        `<ul class="bucket-list">${bucketBars.join('')}</ul>`))}
+    ${band}
+    <ul class="doors">${raw(doors.join(''))}</ul>
+    <div class="home-cols">
+      ${raw(section('Recently introduced', '<a class="hs-more" href="/legislation">All legislation</a>',
+        recentItems.length ? `<ul class="file-list">${recentItems.join('')}</ul>` : emptyState('Nothing has been introduced yet.')))}
+      ${raw(section('Coming up', '<a class="hs-more" href="/calendar">Calendar</a>',
+        upcomingItems.length ? `<ul class="up-list">${upcomingItems.join('')}</ul>` : emptyState('No meetings are scheduled.')))}
     </div>
-    ${raw(card('Recently introduced',
-      `<table class="data"><thead><tr><th>File #</th><th>Type</th><th>Title</th><th>Status</th></tr></thead><tbody>${recentRows.join('')}</tbody></table>`,
-      { actions: '<a class="btn-link" href="/legislation">All legislation →</a>' }))}
   `;
-  return layout({
-    title: 'Legislative Docket',
-    subtitle: 'Ordinances, resolutions and motions from introduction through final action, '
-      + 'with the public record of meetings, agendas and votes.',
-    active: '/',
-    body,
-  });
+  return layout({ title: 'Home', active: '/', body, heading: false });
 }
 
 // --- Legislation list --------------------------------------------------------

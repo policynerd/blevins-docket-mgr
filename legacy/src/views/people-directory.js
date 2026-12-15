@@ -28,9 +28,12 @@ function isGoverningBody(b) {
   return /governing|board of governors/i.test(`${b.type} ${b.name}`);
 }
 
+// Roster rows are memberships, not people: link by the person's id, never the
+// membership's, or a card opens someone else's page (or a 404).
 function personCard(p, line) {
+  const personId = p.person_id ?? p.id;
   return html`
-    <a class="person-card" href="/people/${p.id}">
+    <a class="person-card" href="/people/${personId}">
       <span class="avatar">${initials(p.full_name)}</span>
       <span class="pc-body">
         <strong>${p.full_name}</strong>
@@ -64,7 +67,7 @@ function peopleList() {
   const boardIds = new Set(boardMembers.map((m) => m.person_id));
 
   const governorCards = boardMembers.map((m) =>
-    personCard(m, [m.role, m.district || m.title].filter(Boolean).join(' · ')));
+    personCard(m, [...new Set([m.role, m.district || m.title].filter(Boolean))].join(' · ')));
 
   const committeeBlocks = committees.map((c) => {
     const members = repo.bodies.members(c.id).filter((m) => occupying(m, today));
