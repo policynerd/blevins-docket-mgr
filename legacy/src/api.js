@@ -133,7 +133,7 @@ function event(res, id, user) {
 function bodies(res) {
   const rows = repo.bodies.all().map((b) => ({
     id: b.id, name: b.name, type: b.type, description: b.description,
-    members: repo.bodies.members(b.id).length, url: `/bodies/${b.id}`,
+    members: repo.bodies.current(b.id).length, url: `/bodies/${b.id}`,
   }));
   sendJson(res, { count: rows.length, results: rows });
 }
@@ -144,7 +144,7 @@ function body(res, id) {
   sendJson(res, {
     id: b.id, name: b.name, type: b.type, description: b.description,
     meeting_location: b.meeting_location, meets: b.meets,
-    members: repo.bodies.members(b.id).map((m) => ({
+    members: repo.bodies.current(b.id).map((m) => ({
       id: m.person_id, name: m.full_name, role: m.role,
       district: m.district, voting: !!m.voting,
     })),

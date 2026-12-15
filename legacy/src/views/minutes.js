@@ -12,7 +12,7 @@ const { meetingSteps } = require('./admin');
 const ATTEND_STATUSES = ['Present', 'Remote', 'Excused', 'Absent'];
 
 function attendanceForm(meeting) {
-  const members = repo.bodies.members(meeting.body_id);
+  const members = repo.bodies.current(meeting.body_id, meeting.meeting_date);
   const existing = {};
   for (const a of repo.meetings.attendance(meeting.id)) existing[a.person_id] = a.status;
 

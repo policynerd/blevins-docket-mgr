@@ -148,8 +148,8 @@ async function boardLetter(matter, opts = {}) {
 function boardLetterHtml(matter, opts = {}) {
   const body = matter.body_id ? repo.bodies.get(matter.body_id) : null;
   const bodyName = (body && body.name) || ORG.primaryBody || ORG.name;
-  const members = body ? repo.bodies.members(body.id) : [];
   const when = opts.date || matter.intro_date || null;
+  const members = body ? repo.bodies.current(body.id, when) : [];
 
   let out = docprint.rail(members);
   out += docprint.masthead('Agenda item', bodyName);
