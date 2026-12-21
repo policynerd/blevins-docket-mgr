@@ -1395,9 +1395,13 @@ const votes = {
     return db.prepare(`INSERT INTO votes (agenda_item_id, person_id, vote)
       VALUES (?,?,?)`).run(agendaItemId, personId, vote).lastInsertRowid;
   },
-  byPerson(personId) {
+  byPerson(personId, { publicOnly } = {}) {
+    // The public half follows rollCall(): a published agenda and a closed roll.
+    const gate = publicOnly
+      ? "AND mt.agenda_published_at IS NOT NULL AND COALESCE(ai.vote_status, '') != 'open'"
+      : '';
     return db.prepare(`
-      SELECT v.vote, ai.agenda_number, ai.action AS item_action, ai.result AS item_result,
+      SELECT v.vote, ai.id AS agenda_item_id, ai.agenda_number, ai.action AS item_action, ai.result AS item_result,
              m.file_number, m.title AS matter_title, m.type AS matter_type,
              mt.id AS meeting_id, mt.meeting_date, b.name AS body_name
       FROM votes v
@@ -1405,8 +1409,89 @@ const votes = {
       JOIN meetings mt ON mt.id = ai.meeting_id
       JOIN bodies b ON b.id = mt.body_id
       LEFT JOIN matters m ON m.id = ai.matter_id
-      WHERE v.person_id = ?
+      WHERE v.person_id = ? ${gate}
       ORDER BY mt.meeting_date DESC, ai.sort_order`).all(personId);
+  },
+  /**
+   * Roll calls: every agenda item that has at least one recorded vote, one
+   * row each, with its tally counted in the same query.
+   *
+   * `publicOnly` is the signed-out reader's view, and it follows the meeting
+   * page: a roll is public once its meeting's agenda is published and the
+   * roll itself is no longer open. A roll in progress is not yet a record.
+   */
+  _rollCallWhere({ q, bodyId, from, to, result, vote, personId, publicOnly } = {}) {
+    const where = ['EXISTS (SELECT 1 FROM votes v0 WHERE v0.agenda_item_id = ai.id)'];
+    const args = [];
+    if (publicOnly) {
+      where.push("mt.agenda_published_at IS NOT NULL AND COALESCE(ai.vote_status, '') != 'open'");
+    }
+    if (q) {
+      where.push(`(m.file_number LIKE ? OR m.title LIKE ? OR ai.title LIKE ?
+        OR ai.motion_text LIKE ? OR ai.action LIKE ?)`);
+      const like = `%${q}%`;
+      args.push(like, like, like, like, like);
+    }
+    if (bodyId) { where.push('mt.body_id = ?'); args.push(bodyId); }
+    if (from) { where.push('mt.meeting_date >= ?'); args.push(from); }
+    if (to) { where.push('mt.meeting_date <= ?'); args.push(to); }
+    if (result) { where.push('ai.result = ?'); args.push(result); }
+    if (personId && vote) {
+      where.push('EXISTS (SELECT 1 FROM votes v1 WHERE v1.agenda_item_id = ai.id AND v1.person_id = ? AND v1.vote = ?)');
+      args.push(personId, vote);
+    } else if (personId) {
+      where.push('EXISTS (SELECT 1 FROM votes v1 WHERE v1.agenda_item_id = ai.id AND v1.person_id = ?)');
+      args.push(personId);
+    }
+    return { sql: where.join(' AND '), args };
+  },
+  _rollCallSelect: `
+    SELECT ai.id, ai.agenda_number, ai.title AS item_title, ai.action, ai.result,
+           ai.motion_text, ai.vote_status, ai.vote_threshold, ai.threshold_rule,
+           ai.vote_closed_at, ai.result_certified_at,
+           m.id AS matter_id, m.file_number, m.title AS matter_title, m.type AS matter_type,
+           mt.id AS meeting_id, mt.meeting_date, mt.meeting_time, mt.agenda_published_at,
+           b.id AS body_id, b.name AS body_name,
+           mv.full_name AS mover_name, sv.full_name AS seconder_name,
+           (SELECT COUNT(*) FROM votes v WHERE v.agenda_item_id = ai.id AND v.vote = 'Yea') AS yea,
+           (SELECT COUNT(*) FROM votes v WHERE v.agenda_item_id = ai.id AND v.vote = 'Nay') AS nay,
+           (SELECT COUNT(*) FROM votes v WHERE v.agenda_item_id = ai.id AND v.vote = 'Present') AS present,
+           (SELECT COUNT(*) FROM votes v WHERE v.agenda_item_id = ai.id AND v.vote = 'Abstain') AS abstain,
+           (SELECT COUNT(*) FROM votes v WHERE v.agenda_item_id = ai.id AND v.vote = 'Recused') AS recused,
+           (SELECT COUNT(*) FROM votes v WHERE v.agenda_item_id = ai.id AND v.vote = 'Absent') AS absent
+    FROM agenda_items ai
+    JOIN meetings mt ON mt.id = ai.meeting_id
+    JOIN bodies b ON b.id = mt.body_id
+    LEFT JOIN matters m ON m.id = ai.matter_id
+    LEFT JOIN people mv ON mv.id = ai.mover_id
+    LEFT JOIN people sv ON sv.id = ai.seconder_id`,
+  rollCalls(opts = {}) {
+    const { sql, args } = this._rollCallWhere(opts);
+    const dir = opts.dir === 'asc' ? 'ASC' : 'DESC';
+    const limit = Math.min(Math.max(Number(opts.limit) || 50, 1), 1000);
+    const offset = Math.max(Number(opts.offset) || 0, 0);
+    return db.prepare(`${this._rollCallSelect} WHERE ${sql}
+      ORDER BY mt.meeting_date ${dir}, COALESCE(mt.meeting_time, '') ${dir}, ai.sort_order ${dir}, ai.id ${dir}
+      LIMIT ? OFFSET ?`).all(...args, limit, offset);
+  },
+  rollCallCount(opts = {}) {
+    const { sql, args } = this._rollCallWhere(opts);
+    return db.prepare(`SELECT COUNT(*) AS n FROM agenda_items ai
+      JOIN meetings mt ON mt.id = ai.meeting_id
+      LEFT JOIN matters m ON m.id = ai.matter_id
+      WHERE ${sql}`).get(...args).n;
+  },
+  rollCall(agendaItemId, { publicOnly } = {}) {
+    const { sql, args } = this._rollCallWhere({ publicOnly });
+    return db.prepare(`${this._rollCallSelect} WHERE ai.id = ? AND ${sql}`)
+      .get(agendaItemId, ...args) || null;
+  },
+  /** Results that have been recorded on a roll call, for the filter. */
+  rollCallResults() {
+    return db.prepare(`SELECT DISTINCT ai.result FROM agenda_items ai
+      WHERE ai.result IS NOT NULL AND ai.result != ''
+        AND EXISTS (SELECT 1 FROM votes v WHERE v.agenda_item_id = ai.id)
+      ORDER BY ai.result`).all().map((r) => r.result);
   },
   personSummary(personId) {
     const rows = db.prepare(

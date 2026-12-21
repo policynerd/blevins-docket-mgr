@@ -31,11 +31,12 @@ const MODULES = [
   // "Today's Docket" is the agenda of the meeting happening now, so it belongs
   // to the meeting rather than to the file cabinet.
   { id: 'meetings', label: 'Meetings', href: '/meetings',
-    match: ['/meetings', '/docket', '/calendar', '/live', '/display'],
+    match: ['/meetings', '/docket', '/calendar', '/live', '/display', '/votes'],
     groups: [{ label: 'Meetings', items: [
       { href: '/meetings', label: 'All Meetings' },
       { href: '/docket', label: "Today's Docket" },
       { href: '/calendar', label: 'Calendar' },
+      { href: '/votes', label: 'Roll Call Votes' },
     ] }] },
 
   { id: 'docket', label: 'Legislation', href: '/legislation',
@@ -440,6 +441,7 @@ function layout({ title, active, body, subtitle, head, crumbs, actions, h1, head
             <a href="/meetings">Meetings</a>
             <a href="/calendar">Calendar</a>
             <a href="/legislation">Legislation</a>
+            <a href="/votes">Roll Call Votes</a>
             <a href="/policies">Policies</a>
           </div>
           <div class="footer-col">
@@ -453,12 +455,13 @@ function layout({ title, active, body, subtitle, head, crumbs, actions, h1, head
             <a href="/api/v1">Web API</a>
             <a href="/legislation.rss">RSS feed</a>
             <a href="/calendar.ics">iCal feed</a>
+            <a href="/votes.csv">Votes (CSV)</a>
           </div>
         </div>
       </div>
       <div class="footer-legal">
         <span>&copy; ${new Date().getFullYear()} ${escapeText(PARENT_NAME)} LLC &middot; ${escapeText(ORG.clerkOffice)}</span>
-        <span><a href="/terms">Terms &amp; Conditions</a> &middot; <a href="/privacy">Privacy Notice</a></span>
+        <span><a href="/terms">Terms &amp; Conditions</a> &middot; <a href="/privacy">Privacy Notice</a> &middot; <a href="/accessibility">Accessibility</a></span>
       </div>
     </footer>
   </div>

@@ -916,7 +916,7 @@ function meetingDetail(meeting, query = {}, user = null) {
     if (itemVotes.length) {
       const t = repo.votes.tally(it.id);
       const list = itemVotes.map((v) => `<li><span class="vt vt-${String(v.vote).toLowerCase()}">${escapeText(v.vote)}</span> ${escapeText(v.full_name)}</li>`).join('');
-      voteCell = `<details class="vote-details"><summary>${t.Yea}–${t.Nay}${t.Abstain ? ' · ' + t.Abstain + ' abs' : ''}</summary><ul class="vote-list">${list}</ul></details>`;
+      voteCell = `<details class="vote-details"><summary>${t.Yea}–${t.Nay}${t.Abstain ? ' · ' + t.Abstain + ' abs' : ''}</summary><ul class="vote-list">${list}</ul><a class="btn-link" href="/votes/${it.id}">Full roll call</a></details>`;
     }
 
     return sectionRow + `<tr>
@@ -1267,8 +1267,11 @@ function officeSection(person, isClerk) {
 function personDetail(person, user) {
   const memberships = repo.people.memberships(person.id);
   const sponsored = repo.people.sponsored(person.id);
-  const voteRecord = repo.votes.byPerson(person.id);
-  const voteSummary = repo.votes.personSummary(person.id);
+  // A signed-out reader gets the same record the roll-call pages give them,
+  // and the summary is counted from that record rather than from every vote.
+  const voteRecord = repo.votes.byPerson(person.id, { publicOnly: !visibility.isInsider(user) });
+  const voteSummary = { Yea: 0, Nay: 0, Present: 0, Abstain: 0, Recused: 0, Absent: 0, total: 0 };
+  for (const r of voteRecord) { voteSummary[r.vote] = (voteSummary[r.vote] || 0) + 1; voteSummary.total += 1; }
   const isClerk = auth.hasRole(user, 'clerk');
 
   const sponsoredRows = sponsored.length ? sponsored.map((m) => html`
@@ -1579,7 +1582,7 @@ function votingRecordHtml(record, summary) {
       <td class="title-cell">${r.file_number
         ? raw(html`<a href="/legislation/${encodeURIComponent(r.file_number)}">${r.file_number}</a> — ${r.matter_title}`)
         : (r.item_action || '')}</td>
-      <td>${raw(`<span class="vt vt-${r.vote.toLowerCase()}">${escapeText(r.vote)}</span>`)}</td>
+      <td>${raw(`<a class="vt-link" href="/votes/${r.agenda_item_id}" aria-label="${escapeText(r.vote)}: see the full roll call"><span class="vt vt-${r.vote.toLowerCase()}">${escapeText(r.vote)}</span></a>`)}</td>
       <td>${r.item_result ? statusBadge(r.item_result) : ''}</td>
     </tr>`).join('');
   return `<div class="vote-summary" style="margin:0 0 12px">${chips}</div>

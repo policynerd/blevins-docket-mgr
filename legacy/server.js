@@ -29,6 +29,7 @@ const policiesView = require('./src/views/policies');
 const budgetView = require('./src/views/budget');
 const usersView = require('./src/views/users');
 const legal = require('./src/views/legal');
+const votesView = require('./src/views/votes');
 const sso = require('./src/sso');
 const importer = require('./src/import');
 const pdfGen = require('./src/pdf');
@@ -263,6 +264,30 @@ route('POST', /^\/watching\/digest$/, (req, res, ctx) => {
 });
 
 // Feeds & exports -----------------------------------------------------------
+// --- Roll call votes --------------------------------------------------------
+// One list of every recorded roll, a page per roll, and both as data. The
+// public half is decided in repo.votes.rollCall(): published agenda, closed roll.
+route('GET', /^\/votes\/?$/, (req, res, ctx) => sendHtml(res,
+  votesView.votesIndex(ctx.query, { publicOnly: !visibility.isInsider(ctx.user) })));
+route('GET', /^\/votes\.csv$/, (req, res, ctx) => sendText(res,
+  votesView.votesCsv(ctx.query, !visibility.isInsider(ctx.user)),
+  'text/csv; charset=utf-8', { filename: 'roll-call-votes.csv' }));
+route('GET', /^\/votes\.json$/, (req, res, ctx) => sendJson(res,
+  votesView.votesJson(ctx.query, !visibility.isInsider(ctx.user), baseUrl(req))));
+route('GET', /^\/votes\/(\d+)(?:\.(csv|json))?$/, (req, res, ctx) => {
+  const publicOnly = !visibility.isInsider(ctx.user);
+  const rc = repo.votes.rollCall(Number(ctx.params[0]), { publicOnly });
+  if (!rc) return sendHtml(res, pages.notFound(), 404);
+  const members = repo.votes.forItem(rc.id);
+  const fmt = ctx.params[1];
+  if (fmt === 'csv') {
+    return sendText(res, votesView.voteCsv(rc, members), 'text/csv; charset=utf-8',
+      { filename: `roll-call-${rc.id}.csv` });
+  }
+  if (fmt === 'json') return sendJson(res, votesView.voteJson(rc, members, baseUrl(req)));
+  sendHtml(res, votesView.voteDetail(rc, members, { publicOnly }));
+});
+
 route('GET', /^\/legislation\.csv$/, (req, res, ctx) => {
   const q = ctx.query;
   const rows = repo.matters.search({
