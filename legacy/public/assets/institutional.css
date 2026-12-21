@@ -27,7 +27,7 @@
   --bh-gold-ink:#7a5906;
 
   /* Surfaces */
-  --bh-paper:#fdfcf9;
+  --bh-paper:#ffffff;
   --bh-surface:#ffffff;
   --bh-sunk:#f4f1ea;
   --bh-line:#d9d2c4;
@@ -363,7 +363,7 @@ a:hover { color:var(--bh-link-hover); }
 .subnav a:first-child { padding-left:0; }
 .subnav a:hover { color:var(--bh-ink); text-decoration:underline; }
 .subnav a.active { color:var(--bh-ink); font-weight:700; }
-.subnav a.active::after { content:""; position:absolute; left:16px; right:16px; bottom:-1px; height:3px; background:var(--bh-gold); }
+.subnav a.active::after { content:""; position:absolute; left:16px; right:16px; bottom:-1px; height:3px; background:var(--bh-gold-ink); }
 .subnav a.active:first-child::after { left:0; }
 .nav-badge {
   padding:0 5px;
@@ -541,7 +541,7 @@ button:disabled, .btn:disabled, input[type="submit"]:disabled, input[type="butto
   width:36px;
   height:3px;
   margin-top:10px;
-  background:var(--bh-gold);
+  background:var(--bh-gold-ink);
 }
 .card-head h2, .card-head h3, .section-title, .sp-head {
   margin:0;
@@ -670,7 +670,7 @@ button:disabled, .btn:disabled, input[type="submit"]:disabled, input[type="butto
 .home-cols { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(0,1fr); gap:64px; align-items:start; }
 .hs-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:18px; }
 .hs-head h2 { margin:0; font-family:var(--font-display); font-size:26px; font-weight:400; }
-.hs-head h2::after { content:""; display:block; width:36px; height:3px; margin-top:10px; background:var(--bh-gold); }
+.hs-head h2::after { content:""; display:block; width:36px; height:3px; margin-top:10px; background:var(--bh-gold-ink); }
 .hs-more { color:var(--bh-link); font-size:13px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; text-decoration:none!important; }
 .hs-more::after { content:" \2192"; }
 
@@ -1139,7 +1139,7 @@ table.meeting-items tbody tr:nth-child(even) td { background:transparent; }
   color:var(--bh-warn);
   background:transparent;
   border:0;
-  border-left:3px solid var(--bh-gold-deep);
+  border-left:3px solid var(--bh-gold-ink);
   border-radius:0;
   font-style:italic;
 }
@@ -1277,8 +1277,10 @@ table.meeting-items tbody tr:nth-child(even) td { background:transparent; }
   text-decoration:none!important;
 }
 .hh-tab:hover { background:var(--bh-blue); }
-.hh-tab[aria-selected="true"] { color:var(--bh-ink); background:var(--bh-paper); border-top-color:var(--bh-gold); }
+.hh-tab[aria-selected="true"] { color:var(--bh-ink); background:var(--bh-paper); border-top-color:var(--bh-gold-ink); }
 .hh-tab:focus-visible { outline:3px solid var(--bh-gold); outline-offset:-3px; }
+/* Bright gold is for the navy only: on paper it is 1.8:1. */
+.hh-tab[aria-selected="true"]:focus-visible { outline-color:var(--bh-gold-ink); }
 
 /* Panels. Without the script every panel shows, each under its own heading. */
 .hp-panels { padding:40px 0 16px; }
@@ -1340,10 +1342,13 @@ a.hp-livecard:hover .hp-lc-state, a.hp-livecard:focus-visible .hp-lc-state { tex
 /* Footer, clerk layout: a gold key-pattern rule, the link columns across the
    width, and the lockup underneath them. */
 .site-footer {
-  border-top:0;
-  background-image:repeating-linear-gradient(90deg,var(--bh-gold) 0 8px,transparent 8px 10px,var(--bh-gold) 10px 12px,transparent 12px 14px);
-  background-size:100% 6px; background-repeat:no-repeat; background-position:top;
-  background-color:var(--bh-navy); padding-top:6px;
+  border-top:0; position:relative;
+  background-color:var(--bh-navy); padding-top:24px;
+}
+/* The key band, like the clerk's: a gold meander repeated along the top. */
+.site-footer::before {
+  content:""; position:absolute; left:0; right:0; top:0; height:24px;
+  background:var(--bh-navy-deep) url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><path d='M0 22.5H24M3.5 22.5V1.5H20.5V18.5H8.5V6.5H16.5V14.5H12.5V10.5' fill='none' stroke='%23f2b630' stroke-width='2.4' stroke-linecap='square'/></svg>") repeat-x 0 0 / 24px 24px;
 }
 .footer-inner { flex-direction:column-reverse; padding:52px 0 36px; gap:44px; }
 .footer-cols { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:32px 40px; width:100%; }

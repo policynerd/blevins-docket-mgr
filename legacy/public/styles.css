@@ -748,7 +748,7 @@ textarea.mono, .mono { font-family: "Cascadia Code", ui-monospace, Menlo, Consol
 .ld-section .ld-mark { color: var(--accent-dark); }
 .ld-subsection .ld-mark, .ld-paragraph .ld-mark, .ld-subparagraph .ld-mark, .ld-clause .ld-mark { color: var(--muted); font-weight: 600; }
 .ld-heading { font-weight: 700; margin-right: 6px; }
-.ld-node.ld-hit { background: var(--gold-dim); outline: 2px solid var(--gold); border-radius: 3px; }
+.ld-node.ld-hit { background: var(--gold-dim); outline: 2px solid var(--gold-dark); border-radius: 3px; }
 
 /* Validation panel */
 .val-ok { color: var(--good); font-size: var(--t-body); font-weight: 600; margin: 0; }
