@@ -1414,3 +1414,44 @@ a.stat:hover { text-decoration: none; background: var(--marble); }
 .outcome-bar .ob-fig b { font-variant-numeric: tabular-nums; }
 .outcome-bar .ob-late { margin-left: .9rem; color: #8a6100; }
 .la-actions .btn-link.danger { color: #a8323d; }
+
+/* Roll call votes (/votes) ---------------------------------------------------
+   The figures carry the record; the bar is a picture of them and is hidden
+   from assistive technology. Colour is never the only signal: every segment
+   and chip is also labelled in text. */
+.rc-intro { margin: 0 0 var(--s5); max-width: 70ch; }
+.rc-list .rc-tally-cell { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
+.rc-downloads { margin: var(--s5) 0 0; font-size: var(--t-small); color: var(--muted); }
+.rc-headline { display: flex; flex-wrap: wrap; gap: var(--s4) 24px; margin: 0 0 var(--s4); }
+.rc-big { display: flex; flex-direction: column; min-width: 64px; }
+.rc-big .rc-n { font-size: 2.25rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rc-big .rc-l { font-size: var(--t-small); text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin-top: 4px; }
+.rc-big.rc-yea .rc-n { color: var(--good); }
+.rc-big.rc-nay .rc-n { color: var(--bad); }
+.rc-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--stone);
+  border: 1px solid var(--line); margin: 0 0 var(--s5); }
+.rc-seg { display: block; min-width: 2px; }
+.rc-seg.rc-yea { background: var(--good); }
+.rc-seg.rc-nay { background: var(--bad); }
+.rc-seg.rc-present, .rc-seg.rc-abstain, .rc-seg.rc-recused, .rc-seg.rc-absent { background: var(--muted); opacity: .55; }
+.rc-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.rc-facts > div { display: contents; }
+.rc-facts dt { font-weight: 700; color: var(--muted); font-size: var(--t-small); }
+.rc-facts dd { margin: 0; }
+.rc-totals { width: 100%; }
+.rc-totals .num { text-align: right; font-variant-numeric: tabular-nums; }
+.rc-totals tfoot td { border-top: 2px solid var(--line); font-weight: 700; }
+.rc-group { margin: 0 0 var(--s5); }
+.rc-group h3 { font-size: var(--t-body); margin: 0 0 6px; padding-left: 10px; border-left: 4px solid var(--line); }
+.rc-group-yea h3 { border-left-color: var(--good); }
+.rc-group-nay h3 { border-left-color: var(--bad); }
+.rc-names { list-style: none; padding: 0; margin: 0; display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 16px; }
+.rc-alpha { margin-top: var(--s5); }
+.rc-alpha summary { cursor: pointer; font-weight: 600; }
+.vt-link { text-decoration: none; }
+@media (max-width: 640px) {
+  .rc-facts { grid-template-columns: 1fr; }
+  .rc-facts dt { margin-top: 6px; }
+  .rc-list th:nth-child(2), .rc-list td:nth-child(2) { display: none; }
+}
