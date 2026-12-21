@@ -65,6 +65,6 @@ test('the lockup names the parent company over the body', () => {
 });
 
 test('the front-page band uses the reversed (light) seal, which reads on navy', () => {
-  const pages = fs.readFileSync(path.join(__dirname, '..', 'src', 'views', 'pages.js'), 'utf8');
-  assert.match(pages, /brandMark\(\{ variant: 'light', cls: 'hb-seal-img'/);
+  const home = fs.readFileSync(path.join(__dirname, '..', 'src', 'views', 'home.js'), 'utf8');
+  assert.match(home, /brandMark\(\{ variant: 'light', cls: 'hb-seal-img'/);
 });

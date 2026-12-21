@@ -1318,6 +1318,46 @@ const meetings = {
       WHERE mt.status = 'In Progress'
       ORDER BY mt.meeting_date DESC, mt.meeting_time DESC`).all();
   },
+  /**
+   * The meeting the front page's "floor activity" reports on: the one in
+   * session if there is one, otherwise the most recent meeting on or before
+   * `today` at which anything was taken up. `publicOnly` keeps to published
+   * agendas, as everywhere else on the front page.
+   */
+  floorMeeting(today, { publicOnly = false } = {}) {
+    const pub = publicOnly ? 'AND mt.agenda_published_at IS NOT NULL' : '';
+    const live = db.prepare(`
+      SELECT mt.*, b.name AS body_name FROM meetings mt JOIN bodies b ON b.id = mt.body_id
+      WHERE mt.status = 'In Progress' ${pub}
+      ORDER BY mt.meeting_date DESC, mt.meeting_time DESC LIMIT 1`).get();
+    if (live) return live;
+    return db.prepare(`
+      SELECT mt.*, b.name AS body_name FROM meetings mt JOIN bodies b ON b.id = mt.body_id
+      WHERE mt.meeting_date <= ? AND mt.status != 'Cancelled' ${pub}
+        AND EXISTS (SELECT 1 FROM agenda_items ai WHERE ai.meeting_id = mt.id
+          AND (ai.result IS NOT NULL AND ai.result != '' OR ai.reached_at IS NOT NULL OR ai.vote_closed_at IS NOT NULL))
+      ORDER BY mt.meeting_date DESC, mt.meeting_time DESC LIMIT 1`).get(today) || null;
+  },
+  /**
+   * What the body did at a meeting, in the order it did it: every item taken
+   * up or decided, latest first. `at` is the best instant the record has for
+   * the action (the roll's close, else when the item was reached).
+   */
+  floorActions(meetingId) {
+    return db.prepare(`
+      SELECT ai.id, ai.agenda_number, ai.title AS item_title, ai.action, ai.result,
+             ai.motion_text, ai.vote_status, ai.sort_order,
+             COALESCE(ai.vote_closed_at, ai.result_announced_at, ai.reached_at) AS at,
+             m.file_number, m.title AS matter_title, m.type AS matter_type,
+             (SELECT COUNT(*) FROM votes v WHERE v.agenda_item_id = ai.id) AS vote_count,
+             (SELECT COUNT(*) FROM votes v WHERE v.agenda_item_id = ai.id AND v.vote = 'Yea') AS yea,
+             (SELECT COUNT(*) FROM votes v WHERE v.agenda_item_id = ai.id AND v.vote = 'Nay') AS nay
+      FROM agenda_items ai LEFT JOIN matters m ON m.id = ai.matter_id
+      WHERE ai.meeting_id = ?
+        AND (ai.result IS NOT NULL AND ai.result != '' OR ai.reached_at IS NOT NULL OR ai.vote_closed_at IS NOT NULL)
+      ORDER BY COALESCE(ai.vote_closed_at, ai.result_announced_at, ai.reached_at) DESC NULLS LAST,
+               ai.sort_order DESC`).all(meetingId);
+  },
   nextScheduled(fromDate) {
     return db.prepare(`
       SELECT mt.*, b.name AS body_name

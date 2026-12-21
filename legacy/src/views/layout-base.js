@@ -1,7 +1,7 @@
 'use strict';
 
 const { html, raw, formatDate, isBrandSrc } = require('../util');
-const { ORG } = require('../org');
+const { ORG, orgEmail } = require('../org');
 const { getFooterHtml } = require('../footer-content');
 
 // Primary navigation, grouped into sidebar sections. Labels are resolved live
@@ -436,26 +436,40 @@ function layout({ title, active, body, subtitle, head, crumbs, actions, h1, head
           ${getFooterHtml() || '<p>Public records of ordinances, resolutions, meetings, and votes.</p>'}
         </div>
         <div class="footer-cols">
+          <div class="footer-col footer-contact">
+            <span class="footer-h">Contact information</span>
+            <span>${escapeText(ORG.clerkOffice)}</span>
+            <span>${escapeText(ORG.meetingLocation)}</span>
+            <span class="footer-q">For records and general inquiries:</span>
+            <a class="footer-mail" href="mailto:${escapeText(orgEmail('clerk'))}">${escapeText(orgEmail('clerk'))}</a>
+          </div>
           <div class="footer-col">
-            <span class="footer-h">The record</span>
+            <span class="footer-h">Legislative information</span>
             <a href="/meetings">Meetings</a>
+            <a href="/docket">Today&#39;s Docket</a>
             <a href="/calendar">Calendar</a>
             <a href="/legislation">Legislation</a>
             <a href="/votes">Roll Call Votes</a>
+            <a href="/code">Board Code</a>
             <a href="/policies">Policies</a>
           </div>
           <div class="footer-col">
-            <span class="footer-h">The Board</span>
+            <span class="footer-h">Board information</span>
             <a href="/people">${escapeText(ORG.membersLabel)}</a>
-            <a href="/bodies">Committees</a>
+            <a href="/bodies">Bodies &amp; Committees</a>
             <a href="/org">Organization Chart</a>
+            <a href="/accountability">Accountability</a>
           </div>
           <div class="footer-col">
-            <span class="footer-h">Data</span>
+            <span class="footer-h">Data &amp; feeds</span>
             <a href="/api/v1">Web API</a>
             <a href="/legislation.rss">RSS feed</a>
             <a href="/calendar.ics">iCal feed</a>
             <a href="/votes.csv">Votes (CSV)</a>
+            <span class="footer-h footer-h2">Help &amp; resources</span>
+            <a href="/accessibility">Accessibility</a>
+            <a href="/privacy">Privacy Notice</a>
+            <a href="/terms">Terms &amp; Conditions</a>
           </div>
         </div>
       </div>
