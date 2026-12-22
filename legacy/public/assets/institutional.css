@@ -1345,10 +1345,11 @@ a.hp-livecard:hover .hp-lc-state, a.hp-livecard:focus-visible .hp-lc-state { tex
   border-top:0; position:relative;
   background-color:var(--bh-navy); padding-top:24px;
 }
-/* The key band, like the clerk's: a gold meander repeated along the top. */
+/* The key band, like the clerk's: a light grey meander on white along the top.
+   Decorative only, so it carries no contrast requirement. */
 .site-footer::before {
   content:""; position:absolute; left:0; right:0; top:0; height:24px;
-  background:var(--bh-navy-deep) url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><path d='M0 22.5H24M3.5 22.5V1.5H20.5V18.5H8.5V6.5H16.5V14.5H12.5V10.5' fill='none' stroke='%23f2b630' stroke-width='2.4' stroke-linecap='square'/></svg>") repeat-x 0 0 / 24px 24px;
+  background:#fff url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><path d='M0 22.5H24M3.5 22.5V1.5H20.5V18.5H8.5V6.5H16.5V14.5H12.5V10.5' fill='none' stroke='%23c4c9d0' stroke-width='2.4' stroke-linecap='square'/></svg>") repeat-x 0 0 / 24px 24px;
 }
 .footer-inner { flex-direction:column-reverse; padding:52px 0 36px; gap:44px; }
 .footer-cols { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:32px 40px; width:100%; }
